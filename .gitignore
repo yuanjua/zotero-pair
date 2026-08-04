@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+.venv/
+
+# Build output
+dist/
+*.js.map
+*.xpi
+
+# VitePress
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+
+# Separate projects
+llm-for-zotero/
+paseo/
+
+# Browser testing artifacts
+.playwright-mcp/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Environment
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+
+# Logs
+*.log
+
+# Temporary
+/tmp/

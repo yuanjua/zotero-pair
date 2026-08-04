@@ -1,0 +1,46 @@
+{
+  "name": "zotero-pair",
+  "version": "0.1.0",
+  "description": "Bring your own agent to Zotero — see what the user reads, explain content, and build structured knowledge notes. No API keys, no external apps.",
+  "type": "module",
+  "bin": {
+    "zotero-pair": "dist/client/cli.js"
+  },
+  "scripts": {
+    "build:client": "tsc -p client/tsconfig.json",
+    "build:addon": "node scripts/build-addon.js",
+    "build": "npm run build:client && npm run build:addon",
+    "dev": "tsc -p client/tsconfig.json --watch",
+    "start": "node dist/client/cli.js",
+    "install-addon": "node scripts/install-dev.js",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "zotero",
+    "agent-skill",
+    "skills",
+    "ai-agent",
+    "pdf-reader"
+  ],
+  "files": [
+    "dist",
+    "SKILL.md",
+    "skills"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuanjua/zotero-pair.git"
+  },
+  "homepage": "https://yuanjua.github.io/zotero-pair",
+  "license": "AGPL-3.0-or-later",
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "typescript": "^7.0.2",
+    "vitepress": "^1.6.4"
+  }
+}
