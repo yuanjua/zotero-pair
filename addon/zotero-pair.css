@@ -1,0 +1,248 @@
+/* Zotero Pair — Floating Skill Bar & Dropdown Panel */
+
+#zp-skill-container {
+  position: fixed;
+  top: 68px;
+  right: 12px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 4px 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+#zp-agent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+#zp-agent-dot.connected {
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+}
+#zp-agent-dot.disconnected {
+  background: #94a3b8;
+  box-shadow: none;
+}
+
+#zp-status-label {
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  margin-right: 2px;
+}
+#zp-status-label.connected { color: #065f46; }
+#zp-status-label.disconnected { color: #94a3b8; }
+
+.zp-separator {
+  width: 1px;
+  height: 18px;
+  background: #e2e8f0;
+  flex-shrink: 0;
+}
+
+/* Unified button style — all buttons share this base */
+.zp-btn {
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 5px;
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+  outline: none;
+  white-space: nowrap;
+}
+.zp-btn:hover {
+  background: #f3f4f6;
+  border-color: #9ca3af;
+}
+.zp-btn:active {
+  background: #e5e7eb;
+}
+
+/* Busy state — pulsing while agent is working */
+.zp-btn.zp-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Info badge */
+#zp-info-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 600;
+  color: #9ca3af;
+  border: 1px solid #d1d5db;
+  background: transparent;
+  cursor: help;
+  flex-shrink: 0;
+  margin-left: 2px;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+#zp-info-badge:hover {
+  color: #374151;
+  border-color: #9ca3af;
+  background: #f3f4f6;
+}
+
+/* Dropdown arrow inside button */
+.zp-arrow {
+  font-size: 9px;
+  margin-left: 2px;
+  opacity: 0.6;
+}
+
+/* Button group (button + dropdown menu) */
+.zp-btn-group {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Dropdown menu */
+.zp-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+  min-width: 130px;
+  padding: 3px;
+  z-index: 10000;
+  font-family: inherit;
+}
+.zp-menu.open { display: block; }
+
+.zp-menu-item {
+  display: block;
+  width: 100%;
+  padding: 5px 10px;
+  border: none;
+  background: none;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #374151;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.zp-menu-item:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+.zp-menu-item:active {
+  background: #e5e7eb;
+}
+
+/* ── Dropdown Panel ── */
+#zp-dropdown-panel {
+  position: fixed;
+  top: 100px;
+  right: 12px;
+  z-index: 9998;
+  width: 420px;
+  max-height: 70vh;
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(12px);
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+  display: none;
+  flex-direction: column;
+}
+#zp-dropdown-panel.visible {
+  display: flex;
+}
+
+#zp-dropdown-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+#zp-dropdown-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+#zp-dropdown-close {
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 16px;
+  cursor: pointer;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#zp-dropdown-close:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+#zp-dropdown-content {
+  padding: 12px;
+  overflow-y: auto;
+  max-height: calc(70vh - 44px);
+  font-size: 13px;
+  line-height: 1.6;
+  color: #334155;
+}
+#zp-dropdown-content h1 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 8px 0;
+  color: #0f172a;
+}
+#zp-dropdown-content h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 12px 0 6px 0;
+  color: #1e293b;
+}
+#zp-dropdown-content p { margin: 4px 0; }
+#zp-dropdown-content a {
+  color: #2563eb;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#zp-dropdown-content a:hover { color: #1d4ed8; }
+#zp-dropdown-content ul, #zp-dropdown-content ol {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+#zp-dropdown-content li { margin: 2px 0; }
+#zp-dropdown-content strong, #zp-dropdown-content b {
+  font-weight: 600;
+  color: #1e293b;
+}
