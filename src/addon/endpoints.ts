@@ -8,8 +8,9 @@ const ENDPOINT_PATHS = [
   "/zotero-pair/citations", "/zotero-pair/annotations-map", "/zotero-pair/viewport",
   "/zotero-pair/graph", "/zotero-pair/navigate", "/zotero-pair/annotate",
   "/zotero-pair/search", "/zotero-pair/notify", "/zotero-pair/exec",
-  "/zotero-pair/ingest", "/zotero-pair/ingest-write", "/zotero-pair/skill-done",
-  "/zotero-pair/jump", "/zotero-pair/collection", "/zotero-pair/config",
+  "/zotero-pair/ingest", "/zotero-pair/ingest-pages", "/zotero-pair/ingest-write",
+  "/zotero-pair/skill-done", "/zotero-pair/jump", "/zotero-pair/collection",
+  "/zotero-pair/config",
 ] as const;
 
 export function registerEndpoints(self: ZPContext): void {
@@ -168,6 +169,10 @@ export function registerEndpoints(self: ZPContext): void {
 
   self._ep("/zotero-pair/ingest", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
     return this._json(await this._ingestRead(parseParams(req)));
+  });
+
+  self._ep("/zotero-pair/ingest-pages", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
+    return this._json(await this._ingestPages(parseParams(req)));
   });
 
   self._ep("/zotero-pair/skill-done", ["POST"], async function (this: ZPContext, req: EndpointRequest) {

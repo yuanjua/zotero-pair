@@ -121,6 +121,7 @@ export interface ZPContext {
   _getGraph(params: Params): Promise<unknown>;
   _getCollectionDetail(params: Params): Promise<unknown>;
   _ingestRead(params: Params): Promise<unknown>;
+  _ingestPages(params: Params): Promise<unknown>;
   _ingestWrite(body: Record<string, unknown>): Promise<unknown>;
   skillDone(message: string): void;
 }

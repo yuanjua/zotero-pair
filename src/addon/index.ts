@@ -11,7 +11,7 @@ import {
 import {
   captureSnapshot, getItemDetail, getContext, getScreenshot, getOutline,
   getPageText, getCitations, getAnnotationsMap, searchPdf, getViewport,
-  getGraph, getCollectionDetail, ingestRead, ingestWrite,
+  getGraph, getCollectionDetail, ingestRead, ingestPages, ingestWrite,
   itemView, getAnnotations, getFullText,
 } from "./data.js";
 
@@ -42,11 +42,11 @@ var ZoteroPair: any = {
 
   _config: {
     buttons: [
-      { id: "index", label: "Index", skill: "ingest", prompt: "Build structured notes for this paper", showWhen: "not-indexed" },
-      { id: "explain", label: "Explain", skill: "explain", prompt: "Explain what I see on this page", children: [
-        { id: "explain-page", label: "This Page", skill: "explain", prompt: "Explain the text on this page" },
-        { id: "figure", label: "Figure", skill: "crop", prompt: "Analyze visible figures or diagrams" },
-        { id: "formula", label: "Formula", skill: "formula", prompt: "Extract and explain this equation or formula" },
+      { id: "index", label: "Index", skill: "skills/zotero-pair-note/SKILL.md", prompt: "Build structured notes for this paper", showWhen: "not-indexed" },
+      { id: "explain", label: "Explain", skill: "skills/zotero-pair-explain/SKILL.md", prompt: "Explain what I see on this page", children: [
+        { id: "explain-page", label: "This Page", skill: "skills/zotero-pair-explain/SKILL.md", prompt: "Explain the text on this page" },
+        { id: "figure", label: "Figure", skill: "skills/zotero-pair-figure/SKILL.md", prompt: "Analyze visible figures or diagrams" },
+        { id: "formula", label: "Formula", skill: "skills/zotero-pair-formula/SKILL.md", prompt: "Extract and explain this equation or formula" },
       ] },
     ] as ButtonConfig[],
   },
@@ -439,6 +439,7 @@ var ZoteroPair: any = {
   async _getGraph(params: Params) { return getGraph(this, params); },
   async _getCollectionDetail(params: Params) { return getCollectionDetail(this, params); },
   async _ingestRead(params: Params) { return ingestRead(this, params); },
+  async _ingestPages(params: Params) { return ingestPages(this, params); },
   async _ingestWrite(body: Record<string, unknown>) { return ingestWrite(this, body); },
 
   _itemView(item: ZoteroItem) { return itemView(item); },
@@ -448,10 +449,7 @@ var ZoteroPair: any = {
   skillDone(message: string) {
     this._skillBusy = false;
     this._currentPaperIndexed = isCurrentPaperIndexed(this);
-    try {
-      const el = Zotero.getMainWindow()?.document?.getElementById("zp-skill-container");
-      if (el) el.remove();
-    } catch (_) {}
+    updateButtonStates(this);
     if (message) this._showNotification({ headline: "Skill Complete", message });
   },
 };

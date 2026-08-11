@@ -454,7 +454,7 @@ export function injectContextMenu(self: ZPContext): void {
       const selected = Zotero.getActiveZoteroPane()?.getSelectedItems() || [];
       const keys = selected.filter((i) => i.isRegularItem()).map((i) => i.key);
       if (!keys.length) return;
-      self._pushEvent("ui-trigger-skill", { skill: "ingest", itemKeys: keys, triggeredFrom: "context-menu" });
+      self._pushEvent("ui-trigger-skill", { skill: "skills/zotero-pair-note/SKILL.md", itemKeys: keys, triggeredFrom: "context-menu" });
       self._showNotification({ headline: "Agent Dispatched", message: "Ingesting " + keys.length + " item(s)..." });
     });
     menu.appendChild(item);
@@ -469,11 +469,14 @@ export function updateButtonStates(self: ZPContext): void {
     const agentOn = isAgentConnected(self);
     const indexed = self._currentPaperIndexed;
     const dot = doc.getElementById("zp-agent-dot");
-    if (dot) dot.className = agentOn ? "connected" : "disconnected";
+    const nextDotClass = agentOn ? "connected" : "disconnected";
+    if (dot && dot.className !== nextDotClass) dot.className = nextDotClass;
     const label = doc.getElementById("zp-status-label");
     if (label) {
-      label.textContent = self._skillBusy ? "Working..." : (agentOn ? "Agent Ready" : "No Agent");
-      label.className = self._skillBusy ? "connected" : (agentOn ? "connected" : "disconnected");
+      const nextText = self._skillBusy ? "Working..." : (agentOn ? "Agent Ready" : "No Agent");
+      const nextClass = self._skillBusy ? "connected" : (agentOn ? "connected" : "disconnected");
+      if (label.textContent !== nextText) label.textContent = nextText;
+      if (label.className !== nextClass) label.className = nextClass;
     }
     for (const id of ["zp-btn-catalogue", "zp-btn-notes"]) {
       const nb = doc.getElementById(id) as HTMLElement | null;

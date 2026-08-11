@@ -86,20 +86,60 @@ export async function getItemDetail(self: ZPContext, key: string): Promise<unkno
 }
 
 export async function getContext(self: ZPContext, params: Params): Promise<unknown> {
-  const windowChars = parseInt(params.chars || "2000");
+  const neighborChars = parseInt(params.chars || "2000");
   const ri = await self._readerInternals();
   if (!ri) return { active: false };
   const att = Zotero.Items.get(ri.reader.itemID) as ZoteroItem;
   if (!att) return { active: false };
   const parent = att.parentItem || att;
-  const cacheFile = Zotero.Fulltext.getItemCacheFile(att);
-  if (!cacheFile || !(await IOUtils.exists(cacheFile.path))) return { active: true, itemKey: parent.key, context: null, reason: "No fulltext indexed" };
-  const fullText = await IOUtils.readUTF8(cacheFile.path);
-  if (!fullText) return { active: true, itemKey: parent.key, context: null, reason: "Empty cache" };
   const ps = self._pageState();
-  const charsPerPage = Math.floor(fullText.length / ps.totalPages);
-  const start = Math.max(0, ps.pageIndex * charsPerPage - Math.floor(windowChars / 4));
-  const end = Math.min(fullText.length, start + windowChars);
+  const pdfPages = ri.pv._pdfPages || {};
+
+  function extractPageText(pageIdx: number): string {
+    const page = pdfPages[pageIdx];
+    if (!page?.chars?.length) return "";
+    const chars = page.chars;
+    let text = "";
+    for (let i = 0; i < chars.length; i++) {
+      text += chars[i].c;
+      if (chars[i].wordBreakAfter && i < chars.length - 1) text += " ";
+    }
+    return text.trim();
+  }
+
+  const currentText = extractPageText(ps.pageIndex);
+  if (!currentText) {
+    const cacheFile = Zotero.Fulltext.getItemCacheFile(att);
+    if (!cacheFile || !(await IOUtils.exists(cacheFile.path))) return { active: true, itemKey: parent.key, context: null, reason: "No fulltext indexed" };
+    const fullText = await IOUtils.readUTF8(cacheFile.path);
+    if (!fullText) return { active: true, itemKey: parent.key, context: null, reason: "Empty cache" };
+    const cpp = Math.floor(fullText.length / ps.totalPages);
+    const pageStart = Math.max(0, ps.pageIndex * cpp);
+    const pageEnd = Math.min(fullText.length, (ps.pageIndex + 1) * cpp);
+    const start = Math.max(0, pageStart - neighborChars);
+    const end = Math.min(fullText.length, pageEnd + neighborChars);
+    return {
+      active: true, itemKey: parent.key, title: parent.getField("title") || "Untitled",
+      page: ps.pageIndex + 1, totalPages: ps.totalPages, selectedText: null,
+      context: fullText.substring(start, end),
+    };
+  }
+
+  let beforeText = "", afterText = "";
+  if (neighborChars > 0) {
+    for (let pi = ps.pageIndex - 1; pi >= 0 && beforeText.length < neighborChars; pi--) {
+      const pt = extractPageText(pi);
+      if (pt) beforeText = pt + "\n" + beforeText;
+    }
+    if (beforeText.length > neighborChars) beforeText = beforeText.slice(-neighborChars);
+    for (let pi = ps.pageIndex + 1; pi < ps.totalPages && afterText.length < neighborChars; pi++) {
+      const pt = extractPageText(pi);
+      if (pt) afterText = afterText + "\n" + pt;
+    }
+    if (afterText.length > neighborChars) afterText = afterText.substring(0, neighborChars);
+  }
+
+  const context = (beforeText ? beforeText + "\n" : "") + currentText + (afterText ? "\n" + afterText : "");
   let selectedText = "";
   try { if (typeof ri.reader.getSelectedText === "function") selectedText = ri.reader.getSelectedText() || ""; } catch (_) {}
   const pk = parent.key + ":" + (ps.pageIndex + 1);
@@ -108,7 +148,7 @@ export async function getContext(self: ZPContext, params: Params): Promise<unkno
   return {
     active: true, itemKey: parent.key, title: parent.getField("title") || "Untitled",
     page: ps.pageIndex + 1, totalPages: ps.totalPages, selectedText: selectedText || null,
-    context: fullText.substring(start, end), contextRange: { startChar: start, endChar: end, totalChars: fullText.length },
+    context,
     attention: { dwellMs, visitCount: self._pageVisitCount[pk] || 0 },
   };
 }
@@ -337,7 +377,7 @@ export async function getCollectionDetail(self: ZPContext, params: Params): Prom
 
 export async function ingestRead(self: ZPContext, params: Params): Promise<unknown> {
   const key = params.key;
-  let reader: ZoteroReader | null = null, att: ZoteroItem | null = null, parent: ZoteroItem | null = null;
+  let att: ZoteroItem | null = null, parent: ZoteroItem | null = null;
   if (key) {
     parent = Zotero.Items.getByLibraryAndKey(1, key);
     if (!parent) return { error: "Item not found: " + key };
@@ -346,7 +386,7 @@ export async function ingestRead(self: ZPContext, params: Params): Promise<unkno
       att = pdfs[0] || null;
     } else if (parent.isAttachment()) { att = parent; parent = att.parentItem || att; }
   } else {
-    reader = self._activeReader();
+    const reader = self._activeReader();
     if (!reader) return { error: "No active reader and no ?key= provided" };
     await reader._initPromise;
     att = Zotero.Items.get(reader.itemID) as ZoteroItem;
@@ -354,35 +394,74 @@ export async function ingestRead(self: ZPContext, params: Params): Promise<unkno
   }
   if (!parent) return { error: "No parent item" };
   const meta = { key: parent.key, title: parent.getField("title") || "Untitled", creators: fmtCreators(parent.getCreators()), date: parent.getField("date") || "", abstract: parent.getField("abstractNote") || "", doi: parent.getField("DOI") || "", url: parent.getField("url") || "", tags: parent.getTags().map((t) => t.tag), itemType: parent.itemType };
-  let pages: Array<{ page: number; text: string; citations?: string[] }> = [], outline: unknown[] = [], totalPages = 0;
+  let outline: unknown[] = [], totalPages = 0;
   if (att) {
+    const reader = self._activeReader();
     const ri = reader ? await self._readerInternals() : null;
     const pv = ri?.pv;
     if (pv?._pdfPages) {
-      const pdfPages = pv._pdfPages;
-      const pageKeys = Object.keys(pdfPages).map(Number).sort((a, b) => a - b);
-      totalPages = pageKeys.length;
-      for (const pi of pageKeys) {
-        const chars = pdfPages[pi]?.chars;
-        if (!chars?.length) { pages.push({ page: pi + 1, text: "" }); continue; }
-        let text = "";
-        for (let ci = 0; ci < chars.length; ci++) { text += chars[ci].c; if (chars[ci].wordBreakAfter && ci < chars.length - 1) text += " "; }
-        const citationTexts: string[] = [];
-        const overlays = pdfPages[pi]?.overlays;
-        if (overlays) for (const ok of Object.keys(overlays)) { const o = overlays[ok]; if (o.type === "citation") citationTexts.push((o.word || []).map((c: { c?: string }) => c.c || "").join("")); }
-        pages.push({ page: pi + 1, text: text.trim(), citations: citationTexts.length ? citationTexts : undefined });
-      }
+      totalPages = Object.keys(pv._pdfPages).length;
       if (pv._outline) outline = flattenOutline(pv._outline, 0);
     }
-    if (!pages.length) {
+    if (!totalPages) {
       const cf = Zotero.Fulltext.getItemCacheFile(att);
-      if (cf && await IOUtils.exists(cf.path)) { const ft = await IOUtils.readUTF8(cf.path); if (ft) { pages = [{ page: 1, text: ft }]; totalPages = 1; } }
+      if (cf && await IOUtils.exists(cf.path)) totalPages = 1;
     }
   }
   const existingNotes: unknown[] = [];
   try { for (const nid of parent.getNotes()) { const n = Zotero.Items.get(nid) as ZoteroItem; if (!n) continue; const title = n.getNoteTitle() || ""; const tags = n.getTags().map((t) => t.tag); existingNotes.push({ key: n.key, title, tags, isAgentNote: tags.includes("Agent-Summary") }); } } catch (_) {}
   const annotations = await self._getAnnotations(parent);
-  return { meta, totalPages, outline, pages, annotations, existingNotes };
+  return { meta, totalPages, outline, annotations, existingNotes };
+}
+
+export async function ingestPages(self: ZPContext, params: Params): Promise<unknown> {
+  const from = parseInt(params.from || "1");
+  const to = parseInt(params.to || String(from + 7));
+  const key = params.key;
+  let att: ZoteroItem | null = null, parent: ZoteroItem | null = null;
+  if (key) {
+    parent = Zotero.Items.getByLibraryAndKey(1, key);
+    if (!parent) return { error: "Item not found: " + key };
+    if (parent.isRegularItem()) {
+      const pdfs = (Zotero.Items.get(parent.getAttachments()) as ZoteroItem[]).filter((a) => a.attachmentContentType === "application/pdf");
+      att = pdfs[0] || null;
+    } else if (parent.isAttachment()) { att = parent; parent = att.parentItem || att; }
+  } else {
+    const reader = self._activeReader();
+    if (!reader) return { error: "No active reader and no ?key= provided" };
+    await reader._initPromise;
+    att = Zotero.Items.get(reader.itemID) as ZoteroItem;
+    parent = att?.parentItem || att;
+  }
+  if (!parent || !att) return { error: "No attachment found" };
+  const reader = self._activeReader();
+  const ri = reader ? await self._readerInternals() : null;
+  const pv = ri?.pv;
+  const pages: Array<{ page: number; text: string }> = [];
+  let totalPages = 0;
+  if (pv?._pdfPages) {
+    const pdfPages = pv._pdfPages;
+    const pageKeys = Object.keys(pdfPages).map(Number).sort((a, b) => a - b);
+    totalPages = pageKeys.length;
+    for (const pi of pageKeys) {
+      const pageNum = pi + 1;
+      if (pageNum < from || pageNum > to) continue;
+      const chars = pdfPages[pi]?.chars;
+      if (!chars?.length) { pages.push({ page: pageNum, text: "" }); continue; }
+      let text = "";
+      for (let ci = 0; ci < chars.length; ci++) { text += chars[ci].c; if (chars[ci].wordBreakAfter && ci < chars.length - 1) text += " "; }
+      pages.push({ page: pageNum, text: text.trim() });
+    }
+  }
+  if (!pages.length && totalPages === 0) {
+    const cf = Zotero.Fulltext.getItemCacheFile(att);
+    if (cf && await IOUtils.exists(cf.path)) {
+      const ft = await IOUtils.readUTF8(cf.path);
+      if (ft) { pages.push({ page: 1, text: ft }); totalPages = 1; }
+    }
+  }
+  const hasMore = to < totalPages;
+  return { itemKey: parent.key, from, to: Math.min(to, totalPages), totalPages, hasMore, pages };
 }
 
 export async function ingestWrite(self: ZPContext, body: Record<string, unknown>): Promise<unknown> {
