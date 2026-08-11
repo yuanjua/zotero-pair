@@ -1,0 +1,18 @@
+{
+  "addons": {
+    "zotero-pair@zotero-pair.dev": {
+      "updates": [
+        {
+          "version": "0.1.0",
+          "update_link": "https://github.com/yuanjua/zotero-pair/releases/download/v0.1.0/zotero-pair.xpi",
+          "applications": {
+            "zotero": {
+              "strict_min_version": "6.999",
+              "strict_max_version": "9.0.*"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
