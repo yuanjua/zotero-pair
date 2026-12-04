@@ -1,6 +1,6 @@
 ---
 name: zotero-pair-rag
-description: Search across indexed Zotero papers using semantic, keyword, or hybrid queries. Use when the user asks to find, search, or locate information across papers, or when answering questions that require evidence from the literature. Also use for cross-paper comparison, concept tracing, and citation-backed answers.
+description: Search across indexed Zotero papers using semantic, keyword, or hybrid queries. Use when the user asks "which papers say…", "where is X discussed", "find the paper that…", "what do my notes say about…", or any question that needs evidence from their literature; also for cross-paper comparison, concept tracing, searching only one note tab, and citation-backed answers.
 ---
 
 # Zotero Pair · RAG Search & Cross-Paper Retrieval
@@ -9,11 +9,14 @@ Search across all indexed papers in the local vector database. Combines semantic
 
 ## Prerequisites
 
+Check the index yourself; don't ask the user to run anything:
+
 ```bash
 npx zotero-pair rag stats
 ```
 
-If this fails, run `/setup-rag` first (or `npx zotero-pair rag setup`). If it shows 0 papers, index with `rag index` (notes **and** full text; add `--notes-only` to skip the PDF text).
+- **It fails** (not set up): follow `../setup-rag/SKILL.md`; it is one command (`npx zotero-pair rag setup`, about 40 s), then continue with the question.
+- **It shows 0 papers, or the paper you need is missing**: index it (`npx zotero-pair rag index` for the open paper, `rag index --key K` for another one, `rag index-collection --key C` for a collection). That covers the notes **and** the full PDF text; add `--notes-only` to skip the text.
 
 **Multilingual users**: the default model covers 100+ languages, so nothing to do. If `rag stats` shows an English-only model (`all-MiniLM-L6-v2`) and the papers are not in English, switch:
 ```bash
@@ -32,6 +35,7 @@ npx zotero-pair rag reindex                                      # re-embed ever
 |---------|---------|
 | `rag search '…'` | Search across all indexed papers |
 | `rag search '…' --paper ITEM_KEY` | Search within one paper |
+| `rag search '…' --tab experiments` | Search only one note tab (ids from `tab list`; comma-separate several) |
 | `rag search '…' --mode vector` | Pure semantic search (concept matching) |
 | `rag search '…' --mode fts` | Pure keyword search (exact terms, names, equations — most precise when you know the words) |
 | `rag index [KEY] [--notes-only]` | Index a paper: notes + full PDF text |
@@ -42,6 +46,16 @@ npx zotero-pair rag reindex                                      # re-embed ever
 | `paper extract --key K` | Offline PDF → markdown (tables, images, formulas) |
 
 All commands accept `--json` for structured output. Default mode is `hybrid`.
+
+### What the user says → the filter to use
+
+| The user says | Add |
+|---|---|
+| "which papers say…" / no restriction | nothing: search everything |
+| "in this paper" | `--paper KEY` (from `status`) |
+| "what do my notes say about…" | `--tab semantic_index,catalogue` plus any custom tab ids from `tab list` |
+| "what does the paper itself say" / "find the exact quote or number" | `--tab page_text` (full PDF text, exact pages) |
+| "in my experiments notes" | `--tab experiments` (any custom tab id; see `../zotero-pair-tabs/SKILL.md`) |
 
 ---
 
@@ -152,7 +166,7 @@ Each result contains:
 | `content` | The chunk text — prose with inline page refs |
 | `pageRef` | Page number for navigation (exact for `page_text`; the lowest cited `(p.N)` for notes) |
 | `score` | Relevance score (higher = better) |
-| `sourceType` | `semantic_index`, `catalogue`, or `page_text` |
+| `sourceType` | Where the chunk comes from: `semantic_index`, `catalogue`, `page_text`, or the id of a custom tab (`experiments`, …). It is the value `--tab` filters on |
 | `method` | `hybrid`, `vector`, or `fts` |
 
 **`semantic_index` chunks** come from Cornell notes — they contain the cue question, explanatory prose, and summary insight. These are the richest source.

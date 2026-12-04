@@ -10,6 +10,7 @@ You normally don't call these directly — the [CLI](/reference/cli) and SDK wra
 |----------|--------|---------|
 | `/status` | — | Version, connection status, endpoints, waiter count |
 | `/reader` | — | Item key, title, page, totalPages, selectedText, attention |
+| `/tabs` | — | `{tabs: [{id, label, icon?}]}` — the custom note tabs last pushed by `zp` (empty until it has run) |
 | `/snapshot` | `maxItems`, `fullTextChars` | Collections, items, notes, reader state |
 | `/item` | `key` | Metadata, annotations, fulltext, related items |
 | `/context` | `chars` (default 2000) | Sliding text window around viewport |
@@ -40,6 +41,7 @@ You normally don't call these directly — the [CLI](/reference/cli) and SDK wra
 | `/search` | `{query, maxResults, navigate}` | Search text; return matches with rects |
 | `/notify` | `{headline, message, timeout}` | Toast notification |
 | `/open-tab` | `{index}` (0-based, reader tabs only) or `{tabId}` | Switch to an open reader tab |
+| `/tabs` | `{tabs: [{id, label, icon?}]}` — custom note tabs in config order | Replace the registry the toolbar uses for button numbers, labels and icons; the open reader updates at once. Sent by `zp` after `tab add/remove` and note writes, so you rarely call it yourself |
 | `/ingest-write` | `{parentKey, prefix, tag, deleteExisting, notes[]}` | Create child notes |
 | `/skill-done` | `{skill, message}` | Signal completion; clear `_skillBusy` |
 

@@ -7,7 +7,7 @@
 | **Zotero** | 7.0+ (including 9/10 beta) | Must be running during use |
 | **Node.js** | 18+ | For the CLI (`npx zotero-pair`) |
 | **An AI agent** | Any | Cursor, Claude Code, Codex, OpenCode, or anything with shell access |
-| **Python** | 3.9+ *(optional)* | Only for offline full-text extraction used by search; `rag setup` puts it in a private environment |
+| **Python** | 3.11+ *(optional)* | Only for offline full-text extraction used by search; `rag setup` puts it in a private environment |
 
 ## One-line installer
 

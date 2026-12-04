@@ -1,15 +1,23 @@
 ---
 name: setup-rag
-description: Set up the RAG semantic search module — run the one-command installer, pick an embedding model for the user's languages, and verify it works.
+description: Set up semantic + keyword search across the user's papers (RAG) with one command, and verify it works. Use when the user says "set up search across my papers", "make my papers searchable", "install semantic search", or when `rag stats` / `rag search` fails because search is not set up.
 ---
 
 # Zotero Pair · RAG Setup
 
-Set up local semantic + keyword search across the user's papers. Everything runs on their machine. One command does the installation; your job is to choose the model, run it, and verify.
+Set up local semantic + keyword search across the user's papers. Everything runs on their machine. One command does the installation; run it, verify, and index the first paper. Don't ask the user to do any of it by hand.
 
-## Step 1 — Pick the model (usually: don't)
+## Step 0 — Already set up?
 
-The default, `hotchpotch/bekko-embedding-v1-a8m` (124 MB), handles 100+ languages and measured best overall — use it unless the user says otherwise. Changing the model later means re-indexing, so mention the alternatives only if they matter:
+```bash
+npx zotero-pair rag stats
+```
+
+If this prints the index summary, search is ready: skip to Step 4 to index what is missing. If it fails, continue.
+
+## Step 1 — Pick the model (default: don't ask)
+
+The default, `hotchpotch/bekko-embedding-v1-a8m` (124 MB), handles 100+ languages and measured best overall. **Use it unless the user named a model or asked for the smallest download; do not interview them about languages.** Changing the model later only means re-indexing (`rag set-model` + `rag reindex`):
 
 | The user… | Use | Why |
 |---|---|---|
@@ -17,7 +25,7 @@ The default, `hotchpotch/bekko-embedding-v1-a8m` (124 MB), handles 100+ language
 | Reads English only and wants the smallest download | `Xenova/all-MiniLM-L6-v2` (86 MB) | Smallest; weak on any other language |
 | Wants the most widely validated multilingual model | `Xenova/multilingual-e5-small` (448 MB) | Larger and about half as fast |
 
-Other supported models: `Xenova/paraphrase-multilingual-MiniLM-L12-v2`, `onnx-community/granite-embedding-97m-multilingual-r2-ONNX`. Details and measurements: `npx zotero-pair rag models` and the RAG reference in the docs. If unsure, ask — don't guess.
+Other supported models: `Xenova/paraphrase-multilingual-MiniLM-L12-v2`, `onnx-community/granite-embedding-97m-multilingual-r2-ONNX`. Details and measurements: `npx zotero-pair rag models` and the RAG reference in the docs.
 
 ## Step 2 — Run the setup
 
@@ -36,7 +44,7 @@ Exit code `0` = ready. Exit code `4` = a required step failed; the output names 
 |---|---|
 | sqlite-vector download failed | GitHub unreachable → set `ZP_VECTOR_URL` to a mirror URL, or follow the docs' manual install, then re-run |
 | Model download failed / very slow | Set `HF_ENDPOINT=https://hf-mirror.com` and re-run (Node ignores `HTTPS_PROXY` for this download) |
-| Python 3.9+ not found, or "could not create venv" | Install Python (Debian/Ubuntu: `sudo apt install python3-venv`) and re-run — or accept `--no-python` (then full text only covers pages near the viewport) |
+| "Python 3.11+ not found (saw python3 = 3.9.6)", or "could not create venv" | Install Python 3.11+ (macOS: `brew install python`; Windows: python.org; Debian/Ubuntu: `sudo apt install python3 python3-venv`) and re-run — or accept `--no-python` (then full text only covers pages near the viewport) |
 | Self-test failed | Run `npx zotero-pair doctor` and report its output |
 
 ## Step 3 — Verify
@@ -55,6 +63,10 @@ npx zotero-pair rag index
 ```
 
 This indexes the open paper's `[ZP-Index]` notes (if any) **and** its full PDF text with exact page numbers. If the paper has no notes yet, the full text is still searchable; suggest `/zotero-pair-note` for the richer Cornell notes. To index a whole collection: `npx zotero-pair rag index-collection --key COLLECTION_KEY`.
+
+## Which tabs are searched
+
+Every note tab is searched unless it was created with `--no-rag`. `npx zotero-pair tab list` shows `rag=on/off` per tab; to change it, see `../zotero-pair-tabs/SKILL.md`.
 
 ## Changing the model later
 

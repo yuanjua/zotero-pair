@@ -6,7 +6,7 @@ import { fmtCreators } from "./helpers.js";
 import { registerEndpoints, unregisterEndpoints } from "./endpoints.js";
 import {
   injectUI, executeJump, isCurrentPaperIndexed,
-  updateButtonStates, showNotification,
+  updateButtonStates, showNotification, getTabRegistry, setTabRegistry,
 } from "./ui.js";
 import {
   captureSnapshot, getItemDetail, getContext, getScreenshot, capturePageOffscreen, getOutline,
@@ -424,6 +424,13 @@ var ZoteroPair: any = {
   async _ingestRead(params: Params) { return ingestRead(this, params); },
   async _ingestPages(params: Params) { return ingestPages(this, params); },
   async _ingestWrite(body: Record<string, unknown>) { return ingestWrite(this, body); },
+
+  _getTabs() { return getTabRegistry(); },
+  _setTabs(input: unknown) {
+    const tabs = setTabRegistry(input);
+    updateButtonStates(this); // renumber / re-icon the buttons of the open reader right away
+    return tabs;
+  },
 
   _itemView(item: ZoteroItem) { return itemView(item); },
   async _getAnnotations(item: ZoteroItem) { return getAnnotations(item); },

@@ -85,4 +85,12 @@ Previous versions are never deleted. The UI always shows the latest.
 
 ## UI Toolbar
 
-The addon injects a toolbar into the PDF reader with **Catalogue** and **Notes** buttons. These appear when the current paper has `[ZP-Index]` child notes. Clicking shows the note content inline with clickable `zotero://note/jump` hyperlinks.
+The addon adds a few buttons to the PDF reader's toolbar, styled with Zotero's own toolbar-button class so they match the native ones in light and dark mode:
+
+| Button | Icon | Opens |
+|--------|------|-------|
+| **Catalogue** | connected-nodes map | the paper's `ZP-Catalogue` note |
+| **Semantic Index** | outlined sticky note | the paper's `ZP-SemanticIndex` note |
+| a [custom tab](/project/customization#note-tabs) | its emoji / short `icon`, or its number (1, 2, ...) | that tab's notes |
+
+They appear when the current paper has `[ZP-Index]` child notes. Clicking shows the note content inline with clickable `zotero://note/jump` hyperlinks.

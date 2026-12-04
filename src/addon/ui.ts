@@ -1,3 +1,4 @@
+import type { TabMeta } from "../sdk/types.js";
 import type { ZPContext, JumpParams } from "./types.js";
 import { parseJumpUrl, buildSearchableText } from "./helpers.js";
 
@@ -307,39 +308,41 @@ export function injectReaderToolbar(self: ZPContext): void {
   if (!rdoc.getElementById("zp-reader-styles")) {
     const style = rdoc.createElement("style");
     style.id = "zp-reader-styles";
+    // Deliberately NO colour, size, radius or hover rules for the buttons: they carry Zotero's own `toolbar-button`
+    // class, so they look (and follow light/dark mode) exactly like the native ones. Only layout and the glyph live here.
     style.textContent = `
       #zp-toolbar-btns {
         display: flex;
         align-items: center;
-        gap: 2px;
-        margin: 0 2px;
-        padding-left: 5px;
-        border-left: 1px solid rgba(0,0,0,0.08);
-      }
-      .zp-toolbar-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 28px;
-        height: 28px;
-        padding: 0;
-        border: none;
-        border-radius: 4px;
-        background: transparent;
-        color: #64748b;
-        cursor: pointer;
-        transition: background 0.15s, color 0.15s;
-      }
-      .zp-toolbar-btn:hover {
-        background: rgba(0,0,0,0.06);
-        color: #1e293b;
-      }
-      .zp-toolbar-btn:active {
-        background: rgba(0,0,0,0.10);
+        gap: 3px;
+        margin: 0 3px;
+        padding-inline-start: 6px;
+        border-inline-start: 1px solid var(--fill-quinary);
       }
       .zp-toolbar-btn svg {
         width: 16px;
         height: 16px;
+      }
+      .zp-tab-glyph {
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 2px;
+        border: 1.5px solid currentColor;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .zp-tab-glyph.emoji {
+        border: none;
+        padding: 0;
+        font-size: 15px;
+        font-weight: 400;
       }
     `;
     rdoc.head.appendChild(style);
@@ -348,13 +351,13 @@ export function injectReaderToolbar(self: ZPContext): void {
   const wrapper = rdoc.createElement("div");
   wrapper.id = "zp-toolbar-btns";
 
-  const ICON_CATALOGUE = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><polyline points="10 2 10 10 13 7 16 10 16 2"/></svg>';
-  const ICON_INDEX = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5"/><path d="m10.2 6.3-3.9 3.9"/><circle cx="4.5" cy="12" r="2.5"/><path d="m13.8 6.3 3.9 3.9"/><circle cx="19.5" cy="12" r="2.5"/><path d="m10.2 17.7-3.9-3.9"/><path d="m13.8 17.7 3.9-3.9"/><circle cx="12" cy="19.5" r="2.5"/></svg>';
-  const ICON_CUSTOM_TAB = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+  // Catalogue: connected-nodes map. Semantic Index: sticky note (outline).
+  const ICON_CATALOGUE = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5"/><path d="m10.2 6.3-3.9 3.9"/><circle cx="4.5" cy="12" r="2.5"/><path d="m13.8 6.3 3.9 3.9"/><circle cx="19.5" cy="12" r="2.5"/><path d="m10.2 17.7-3.9-3.9"/><path d="m13.8 17.7 3.9-3.9"/><circle cx="12" cy="19.5" r="2.5"/></svg>';
+  const ICON_SEMANTIC = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v9l-7 7H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 21v-5a2 2 0 0 1 2-2h5"/></svg>';
 
   const navBtns = [
     { id: "zp-btn-catalogue", label: "Catalogue", noteTag: "ZP-Catalogue", icon: ICON_CATALOGUE },
-    { id: "zp-btn-notes", label: "Semantic Index", noteTag: "ZP-SemanticIndex", icon: ICON_INDEX },
+    { id: "zp-btn-notes", label: "Semantic Index", noteTag: "ZP-SemanticIndex", icon: ICON_SEMANTIC },
   ];
   for (const nb of navBtns) {
     const btn = rdoc.createElement("button");
@@ -367,17 +370,7 @@ export function injectReaderToolbar(self: ZPContext): void {
     wrapper.appendChild(btn);
   }
 
-  // Dynamically discover any custom ZP-Tab:<name> notes on the active paper
-  const customTabs = discoverCustomTabs(self);
-  for (const ct of customTabs) {
-    const btn = rdoc.createElement("button");
-    btn.id = `zp-btn-tab-${ct.id}`;
-    btn.className = "toolbar-button zp-toolbar-btn zp-custom-tab-btn";
-    btn.title = ct.label;
-    btn.innerHTML = ICON_CUSTOM_TAB;
-    btn.addEventListener("click", function () { toggleDropdown(self, ct.tag, ct.label); });
-    wrapper.appendChild(btn);
-  }
+  renderCustomTabButtons(self, rdoc, wrapper);
 
   const findBtn = endSection.querySelector(".find");
   if (findBtn) {
@@ -538,17 +531,66 @@ export function injectContextMenu(self: ZPContext): void {
   } catch (_) {}
 }
 
-/** Discover custom `ZP-Tab:<id>` notes attached to the active paper. */
-function discoverCustomTabs(self: ZPContext): Array<{ id: string; tag: string; label: string }> {
-  const out: Array<{ id: string; tag: string; label: string }> = [];
+// ── Custom note tabs: registry (pushed by the CLI), discovery (from the paper's notes) and buttons ──
+
+const TABS_PREF = "extensions.zotero-pair.tabs";
+const BUILTIN_TAB_IDS = new Set(["catalogue", "semantic_index"]);
+
+const titleCaseId = (id: string): string =>
+  id.split(/[_-]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
+/** Keeps only well-formed entries: unique slug ids, a label, and an icon of 1–3 characters. */
+export function sanitizeTabs(input: unknown): TabMeta[] {
+  const out: TabMeta[] = [];
+  if (!Array.isArray(input)) return out;
   const seen = new Set<string>();
+  for (const raw of input) {
+    const t = raw as { id?: unknown; label?: unknown; icon?: unknown } | null;
+    if (!t || typeof t.id !== "string") continue;
+    const id = t.id.trim().toLowerCase();
+    if (!/^[a-z0-9_-]{1,64}$/.test(id) || BUILTIN_TAB_IDS.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    const label = typeof t.label === "string" && t.label.trim() ? t.label.trim().slice(0, 80) : titleCaseId(id);
+    const icon = typeof t.icon === "string" ? t.icon.trim() : "";
+    out.push({ id, label, ...(icon && [...icon].length <= 3 ? { icon } : {}) });
+  }
+  return out;
+}
+
+/** Custom tabs in configured order, as last pushed by `zp` (empty until the CLI has run). */
+export function getTabRegistry(): TabMeta[] {
+  try {
+    const raw = Zotero.Prefs.get(TABS_PREF, true);
+    return typeof raw === "string" && raw ? sanitizeTabs(JSON.parse(raw)) : [];
+  } catch (_) { return []; }
+}
+
+export function setTabRegistry(input: unknown): TabMeta[] {
+  const tabs = sanitizeTabs(input);
+  Zotero.Prefs.set(TABS_PREF, JSON.stringify(tabs), true);
+  return tabs;
+}
+
+export interface CustomTab {
+  id: string;
+  tag: string;
+  label: string;
+  /** Text on the button: the configured icon, or the tab's 1-based position among the custom tabs. */
+  glyph: string;
+  /** True for emoji-style icons (drawn bare); numbers and short letters get a small outlined box. */
+  bare: boolean;
+}
+
+/** Custom `ZP-Tab:<id>` notes attached to the active paper, numbered by configured order. */
+function discoverCustomTabs(self: ZPContext): CustomTab[] {
+  const found = new Map<string, string>(); // id → tag
   try {
     const reader = self._activeReader();
-    if (!reader) return out;
+    if (!reader) return [];
     const att = Zotero.Items.get(reader.itemID) as ZoteroItem;
-    if (!att) return out;
+    if (!att) return [];
     const parent = Zotero.Items.get(att.parentItemID || att.id) as ZoteroItem;
-    if (!parent) return out;
+    if (!parent) return [];
     for (const nid of parent.getNotes()) {
       const note = Zotero.Items.get(nid) as ZoteroItem;
       if (!note) continue;
@@ -556,18 +598,55 @@ function discoverCustomTabs(self: ZPContext): Array<{ id: string; tag: string; l
       for (const tag of tags) {
         if (!tag.startsWith("ZP-Tab:")) continue;
         const id = tag.slice("ZP-Tab:".length).trim().toLowerCase();
-        if (!id || id === "catalogue" || id === "semantic_index" || seen.has(id)) continue;
-        seen.add(id);
-        const label = id
-          .split(/[_-]+/)
-          .filter(Boolean)
-          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-          .join(" ");
-        out.push({ id, tag, label });
+        if (!id || BUILTIN_TAB_IDS.has(id) || found.has(id)) continue;
+        found.set(id, tag);
       }
     }
-  } catch (_) {}
-  return out;
+  } catch (_) { return []; }
+
+  return orderCustomTabs(found, getTabRegistry());
+}
+
+/**
+ * Orders the tabs found on a paper (id → tag) by configured position and gives each its button glyph: the
+ * icon if one is set, otherwise its 1-based position among the *configured* custom tabs (so a button keeps
+ * its number even when the open paper only has some of the tabs). Tabs the registry does not know follow the
+ * configured ones, alphabetically.
+ */
+export function orderCustomTabs(found: Map<string, string>, registry: TabMeta[]): CustomTab[] {
+  const position = new Map(registry.map((t, i) => [t.id, i]));
+  const unknown = [...found.keys()].filter((id) => !position.has(id)).sort();
+  unknown.forEach((id, i) => position.set(id, registry.length + i));
+
+  return [...found.entries()]
+    .sort((a, b) => position.get(a[0])! - position.get(b[0])!)
+    .map(([id, tag]) => {
+      const meta = registry.find((t) => t.id === id);
+      const icon = meta?.icon;
+      return {
+        id, tag,
+        label: meta?.label || titleCaseId(id),
+        glyph: icon || String(position.get(id)! + 1),
+        bare: !!icon && !/^[\x20-\x7e]+$/.test(icon), // emoji and other non-ASCII icons
+      };
+    });
+}
+
+/** (Re)builds the buttons of the custom tabs that exist on the open paper. */
+function renderCustomTabButtons(self: ZPContext, rdoc: Document, wrapper: Element): void {
+  for (const old of Array.from(wrapper.querySelectorAll(".zp-custom-tab-btn"))) old.remove();
+  for (const ct of discoverCustomTabs(self)) {
+    const btn = rdoc.createElement("button");
+    btn.id = `zp-btn-tab-${ct.id}`;
+    btn.className = "toolbar-button zp-toolbar-btn zp-custom-tab-btn";
+    btn.title = ct.label;
+    const glyph = rdoc.createElement("span");
+    glyph.className = ct.bare ? "zp-tab-glyph emoji" : "zp-tab-glyph";
+    glyph.textContent = ct.glyph;
+    btn.appendChild(glyph);
+    btn.addEventListener("click", function () { toggleDropdown(self, ct.tag, ct.label); });
+    wrapper.appendChild(btn);
+  }
 }
 
 export function updateButtonStates(self: ZPContext): void {
@@ -586,19 +665,7 @@ export function updateButtonStates(self: ZPContext): void {
     // Reconcile custom ZP-Tab:* buttons dynamically when notes change or tab switches
     const wrapper = rdoc.getElementById("zp-toolbar-btns");
     if (wrapper) {
-      for (const old of Array.from(wrapper.querySelectorAll(".zp-custom-tab-btn"))) {
-        old.remove();
-      }
-      const ICON_CUSTOM_TAB = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
-      for (const ct of discoverCustomTabs(self)) {
-        const btn = rdoc.createElement("button");
-        btn.id = `zp-btn-tab-${ct.id}`;
-        btn.className = "toolbar-button zp-toolbar-btn zp-custom-tab-btn";
-        btn.title = ct.label;
-        btn.innerHTML = ICON_CUSTOM_TAB;
-        btn.addEventListener("click", function () { toggleDropdown(self, ct.tag, ct.label); });
-        wrapper.appendChild(btn);
-      }
+      renderCustomTabButtons(self, rdoc, wrapper);
     }
 
     const mainDoc = Zotero.getMainWindow()?.document;

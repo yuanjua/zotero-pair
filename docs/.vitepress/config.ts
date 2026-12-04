@@ -33,6 +33,7 @@ export default defineConfig({
           { text: "Reading Assistant", link: "/skills/reading-assistant" },
           { text: "Paper Notes", link: "/skills/paper-notes" },
           { text: "Collection Batch", link: "/skills/collection-batch" },
+          { text: "Note Tabs", link: "/skills/note-tabs" },
           { text: "Background Pairing", link: "/skills/background-pairing" },
         ],
       },

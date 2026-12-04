@@ -1,8 +1,8 @@
 ---
 name: zotero-pair-note
-description: Ingest a paper into Catalogue + Semantic Index child notes using full-paper Cornell synthesis.
+description: Ingest a paper into Catalogue + Semantic Index child notes using full-paper Cornell synthesis, plus any extra tabs the user asks for. Use when the user says "index this paper", "make notes for this paper", "summarize this into Zotero", or "add an experiments note".
 metadata:
-  version: 2.0.0
+  version: 2.1.0
   prefix: "[ZP-Index]"
   tag: Agent-Summary
 ---
@@ -175,6 +175,19 @@ npx zotero-pair note complete --key ITEM_KEY --catalogue-md /tmp/zp-catalogue.ht
 ```
 
 Tags (`Agent-Summary`, `ZP-Catalogue`, `ZP-SemanticIndex`) and note titles are applied automatically. If Zotero is not running, the notes are queued in `~/.zpdb/pending-writes/`; flush them later with `npx zotero-pair note sync`.
+
+### Extra tabs (only when the user wants them)
+
+The default is the two notes above. Add more only if the user asks in this request ("also add an experiments note", "use all my tabs"):
+
+1. `npx zotero-pair tab list --json` shows the tabs that exist, each with a `description` of what belongs in it. If the one they want is missing, create it first (`../zotero-pair-tabs/SKILL.md`).
+2. Write one file per extra tab, following that tab's `description`. For "all my tabs", cover every custom tab.
+3. Write everything in **one** call; `--tabs` accepts the built-in ids too:
+
+```bash
+npx zotero-pair note complete --key ITEM_KEY \
+  --tabs catalogue=/tmp/zp-catalogue.html,semantic_index=/tmp/zp-semantic.html,experiments=/tmp/zp-experiments.md
+```
 
 ---
 

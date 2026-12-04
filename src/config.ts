@@ -27,6 +27,11 @@ export interface TabConfig {
   titleTemplate: string;
   /** Optional guidance for agents describing what belongs in this tab. */
   description?: string;
+  /**
+   * What the reader toolbar button shows: an emoji or a 1–3 character label. Without one, custom tabs are
+   * numbered 1, 2, 3 … in the order they appear in `tabs` (the built-in tabs have fixed icons).
+   */
+  icon?: string;
   /** Per-tab RAG configuration. */
   rag?: TabRagConfig;
 }
@@ -85,6 +90,33 @@ export function normalizeTabId(raw: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
+/** Longest allowed `icon` (in characters, so one emoji or up to three letters/digits). */
+export const MAX_ICON_CHARS = 3;
+
+/** Lenient: ignores anything that is not a short non-empty string (used when reading a hand-edited file). */
+function cleanIcon(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const v = raw.trim();
+  return v && [...v].length <= MAX_ICON_CHARS ? v : undefined;
+}
+
+/** Strict: for `tab add --icon`. Returns undefined to clear the icon (`none`, `number` or empty → numbered). */
+export function normalizeIcon(raw: string): string | undefined {
+  const v = raw.trim();
+  if (!v || /^(none|number|default)$/i.test(v)) return undefined;
+  if ([...v].length > MAX_ICON_CHARS) {
+    throw new Error(`Icon "${v}" is too long: use one emoji or at most ${MAX_ICON_CHARS} characters (or "none" for a numbered button).`);
+  }
+  return v;
+}
+
+/** The custom tabs as the addon needs them for the reader toolbar: config order, built-ins excluded. */
+export function customTabsForAddon(cfg: ZoteroPairConfig): Array<{ id: string; label: string; icon?: string }> {
+  return cfg.tabs
+    .filter((t) => t.id !== "catalogue" && t.id !== "semantic_index")
+    .map((t) => ({ id: t.id, label: t.label, ...(t.icon ? { icon: t.icon } : {}) }));
+}
+
 /** Load merged config (defaults + user/project overrides). Always includes default tabs unless explicitly overridden. */
 export function loadConfig(configPath?: string): ZoteroPairConfig {
   const path = resolveConfigPath(configPath);
@@ -113,6 +145,7 @@ export function loadConfig(configPath?: string): ZoteroPairConfig {
           tag: t.tag || prev?.tag || `ZP-Tab:${id}`,
           titleTemplate: t.titleTemplate || prev?.titleTemplate || `${raw.notePrefix || "[ZP-Index]"} ${t.label || titleCase(id)}`,
           description: t.description ?? prev?.description,
+          icon: cleanIcon(t.icon) ?? prev?.icon,
           rag: {
             enabled: t.rag?.enabled ?? prev?.rag?.enabled ?? true,
           },
@@ -159,7 +192,10 @@ export function saveConfig(config: ZoteroPairConfig, configPath?: string): strin
   return patchConfig({ ...config }, configPath);
 }
 
-/** Add or update a custom tab in config.json. */
+/**
+ * Add a custom tab to config.json, or update an existing one. Anything not given is kept as it was, so
+ * `addTab({ id: "experiments", icon: "🧪" })` changes only the icon.
+ */
 export function addTab(
   input: {
     id: string;
@@ -167,30 +203,35 @@ export function addTab(
     tag?: string;
     titleTemplate?: string;
     description?: string;
+    /** Emoji / short label; "none" clears it (the button is numbered again). */
+    icon?: string;
     ragEnabled?: boolean;
   },
   configPath?: string,
-): { tab: TabConfig; configPath: string } {
+): { tab: TabConfig; configPath: string; created: boolean } {
   const id = normalizeTabId(input.id);
   if (!id) throw new Error(`Invalid tab id: "${input.id}"`);
+  const icon = input.icon !== undefined ? normalizeIcon(input.icon) : undefined;
 
   const cfg = loadConfig(configPath);
-  const label = input.label?.trim() || titleCase(id);
+  const idx = cfg.tabs.findIndex((t) => t.id === id);
+  const prev = idx >= 0 ? cfg.tabs[idx] : undefined;
+  const label = input.label?.trim() || prev?.label || titleCase(id);
   const tab: TabConfig = {
     id,
     label,
-    tag: input.tag?.trim() || (id === "catalogue" ? "ZP-Catalogue" : id === "semantic_index" ? "ZP-SemanticIndex" : `ZP-Tab:${id}`),
-    titleTemplate: input.titleTemplate?.trim() || `${cfg.notePrefix} ${label}`,
-    description: input.description,
-    rag: { enabled: input.ragEnabled ?? true },
+    tag: input.tag?.trim() || prev?.tag || (id === "catalogue" ? "ZP-Catalogue" : id === "semantic_index" ? "ZP-SemanticIndex" : `ZP-Tab:${id}`),
+    titleTemplate: input.titleTemplate?.trim() || (input.label?.trim() ? `${cfg.notePrefix} ${label}` : prev?.titleTemplate) || `${cfg.notePrefix} ${label}`,
+    description: input.description ?? prev?.description,
+    icon: input.icon !== undefined ? icon : prev?.icon,
+    rag: { enabled: input.ragEnabled ?? prev?.rag?.enabled ?? true },
   };
 
-  const idx = cfg.tabs.findIndex((t) => t.id === id);
   if (idx >= 0) cfg.tabs[idx] = tab;
   else cfg.tabs.push(tab);
 
   const savedPath = saveConfig(cfg, configPath);
-  return { tab, configPath: savedPath };
+  return { tab, configPath: savedPath, created: idx < 0 };
 }
 
 /** Remove a custom tab from config.json (built-in defaults cannot be removed). */

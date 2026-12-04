@@ -23,6 +23,7 @@ Zotero Pair reads a single JSON file — the first of:
       "tag": "ZP-Tab:experiments",
       "titleTemplate": "[ZP-Index] Experiments",
       "description": "Ablation tables, hyperparameters and metrics",
+      "icon": "🧪",
       "rag": { "enabled": true }
     }
   ]
@@ -52,6 +53,7 @@ Add your own for whatever your workflow needs — experiments, critique, code no
 ```bash
 npx zotero-pair tab add experiments --label "Experiments" \
   --description "Ablation tables, hyperparameters and metrics"
+npx zotero-pair tab add experiments --icon 🧪                   # change just the icon
 npx zotero-pair tab add scratch --label "Scratchpad" --no-rag   # not searchable
 npx zotero-pair tab list
 npx zotero-pair tab remove scratch
@@ -60,11 +62,15 @@ npx zotero-pair tab remove scratch
 A custom tab gets:
 
 - its own Zotero tag (`ZP-Tab:<id>`) and title (`[ZP-Index] <Label>`);
-- a button in the reader toolbar that opens a dropdown of that tab's notes (it appears for papers that have notes in the tab);
+- a button in the reader toolbar that opens a dropdown of that tab's notes (it appears for papers that have notes in the tab). It uses Zotero's own toolbar-button style, so it matches the native buttons in light and dark mode. The glyph is the tab's `icon` if you set one (an emoji or up to 3 characters), otherwise its **number**: 1 for the first custom tab in `config.json`, 2 for the second, and so on. `--icon none` goes back to the number;
 - a `--tab <id>` target for `note create`, or `--tabs experiments=exp.md,critique=crit.md` to write several at once;
 - its own `source_type` in the search index, so `rag search "…" --tab experiments` can restrict a query to it. `"rag": { "enabled": false }` (or `--no-rag`) keeps a tab out of the index.
 
 The `description` is guidance for the agent: it tells it what belongs in the tab.
+
+The built-in buttons have fixed icons: a connected-nodes map for **Catalogue** and an outlined sticky note for **Semantic Index**.
+
+The addon never reads `config.json`; `zp` pushes the custom-tab list to it (`POST /tabs`) whenever you run `tab add` / `tab remove` or write notes. If Zotero is closed at that moment, the buttons are numbered and labelled from the notes' tags until the next write.
 
 ## Custom skills
 
@@ -74,6 +80,6 @@ Agent behaviour lives in `SKILL.md` files, so changing it means editing or addin
 
 These are planned (see the [Roadmap](/project/roadmap)) but are fixed in the addon today:
 
-- toolbar button set, order and position, and which skill a button triggers;
+- the built-in buttons' icons, the toolbar position, and which skill a button triggers;
 - the section template used for the Semantic Index;
 - per-collection behaviour, such as skipping already-indexed papers during batch ingestion.

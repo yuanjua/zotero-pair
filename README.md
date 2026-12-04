@@ -58,7 +58,7 @@ Options (skip search, pick another model, mirrors, custom profile…) are in the
 2. **Skills** — `npx skills add yuanjua/zotero-pair` (all your agents) or add `-a cursor` for one.
 3. **Search** *(optional)* — `npx zotero-pair rag setup`
 
-Requirements: Zotero 7 or newer, Node.js 18+, and (for full-text search) Python 3.9+, which `rag setup` isolates in its own virtual environment.
+Requirements: Zotero 7 or newer, Node.js 18+, and (for full-text search) Python 3.11+, which `rag setup` isolates in its own virtual environment.
 
 ## Use it
 
@@ -75,6 +75,7 @@ Ask your agent in plain language — the skills do the rest:
 | `/zotero-pair-note` | Ingest a paper into Catalogue + Semantic Index child notes |
 | `/zotero-pair-note-collection` | Batch-ingest a collection and build a cross-paper comparison matrix |
 | `/zotero-pair-rag` | Search the whole library with citations |
+| `/zotero-pair-tabs` | Add, rename, re-icon or remove your own note tabs, in plain language |
 | `/setup-rag` | Guided search setup |
 | `/zotero-pair-connect` | Background pairing with the in-reader buttons |
 

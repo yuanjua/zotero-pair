@@ -89,6 +89,12 @@ jobs:
       - run: npm ci
       - run: npm run build:all
 
+      # `rag setup` needs Python 3.11+ (pymupdf4llm 2.x). The runners' default `python3` is older on macOS and Windows —
+      # exactly the situation a user can be in — so CI provides one the way a user would.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Display and libraries for Zotero (Firefox-based, Linux only)
         if: runner.os == 'Linux'
         run: |

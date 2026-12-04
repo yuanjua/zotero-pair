@@ -10,7 +10,7 @@ import { createRegistry } from "../src/cli/index.js";
 import type { CommandDef } from "../src/cli/registry.js";
 import { SUPPORTED_MODELS } from "../src/rag/embed.js";
 import { VECTOR_EXT_VERSION } from "../src/rag/constants.js";
-import { vectorAsset, vectorAssetUrl } from "../src/rag/setup.js";
+import { MIN_PYTHON, vectorAsset, vectorAssetUrl } from "../src/rag/setup.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const GLOBAL_FLAGS = new Set(["json", "fields", "help"]);
@@ -179,6 +179,14 @@ describe("RAG install & configuration docs match the code", () => {
     expect(missing).toEqual([]);
   });
 
+  it("every place that states the Python requirement states the one the code enforces", () => {
+    const want = `${MIN_PYTHON[0]}.${MIN_PYTHON[1]}+`;
+    for (const rel of ["README.md", "docs/guide/install.md", "docs/reference/rag.md"]) {
+      expect(read(rel), rel).toContain(want);
+      expect(read(rel), `${rel} must not mention the old minimum`).not.toMatch(/Python 3\.9\+|\| 3\.9\+/);
+    }
+  });
+
   it("documents the config keys users can set", () => {
     for (const key of ['"model"', '"tabs"', "rag.enabled", "ZP_CONFIG_PATH", ".zotero-pair.json", "config.json"]) expect(ragDoc).toContain(key);
   });
@@ -225,6 +233,17 @@ describe("REST API, skills and navigation docs match the code", () => {
       expect(fm, d).toMatch(new RegExp(`^name: ${d}$`, "m"));
       expect(fm, d).toMatch(/^description: .{20,}/m);
     }
+  });
+
+  it("every skill description is valid YAML (an unquoted value cannot contain \": \" or \" #\")", () => {
+    const bad: string[] = [];
+    for (const d of readdirSync(join(ROOT, "skills"))) {
+      const fm = /^---\n([\s\S]*?)\n---/.exec(read(`skills/${d}/SKILL.md`))?.[1] ?? "";
+      const value = /^description: (.*)$/m.exec(fm)?.[1] ?? "";
+      const quoted = /^(["']).*\1$/.test(value) || /^[>|]/.test(value);
+      if (!quoted && (/: /.test(value) || / #/.test(value))) bad.push(`${d}: ${value.slice(0, 90)}`);
+    }
+    expect(bad, "strict YAML parsers (and some agent runtimes) reject these frontmatters").toEqual([]);
   });
 
   it("the sidebar links every docs page, and every link resolves to a page", () => {

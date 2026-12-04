@@ -366,6 +366,20 @@ export interface WriteResult {
   error?: string;
 }
 
+/** A custom note tab as the reader toolbar needs it (see `TabConfig` in config.ts). */
+export interface TabMeta {
+  id: string;
+  label: string;
+  /** Emoji / short label shown on the toolbar button; absent = numbered by position. */
+  icon?: string;
+}
+
+export interface TabsResult {
+  ok?: boolean;
+  count?: number;
+  tabs: TabMeta[];
+}
+
 export interface OkResult {
   ok: boolean;
   page?: number;

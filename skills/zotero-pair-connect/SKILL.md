@@ -1,6 +1,6 @@
 ---
 name: zotero-pair-connect
-description: Background listener for Zotero context-menu triggers ("Zotero Pair: Build RAG Index"). Requires background shell support.
+description: Background listener for the Zotero context-menu trigger "Build RAG Index". Requires background shell support.
 ---
 
 # Zotero Pair · Background Listener

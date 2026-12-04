@@ -1,42 +1,7 @@
-/* Zotero Pair — Reader Toolbar Buttons & Dropdown Panel */
+/* Zotero Pair — Dropdown Panel (main window) */
 
-/* ── Toolbar Buttons ── */
-/* Match Zotero native toolbar-button size with subtle accent */
-
-#zp-toolbar-btns {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  margin: 0 2px;
-  padding-left: 4px;
-  border-left: 1px solid rgba(0, 0, 0, 0.08);
-}
-
-.zp-toolbar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: #64748b;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-.zp-toolbar-btn:hover {
-  background: rgba(0, 0, 0, 0.06);
-  color: #1e293b;
-}
-.zp-toolbar-btn:active {
-  background: rgba(0, 0, 0, 0.10);
-}
-.zp-toolbar-btn svg {
-  width: 16px;
-  height: 16px;
-}
+/* Reader toolbar buttons are styled in src/addon/ui.ts (inside the reader iframe), using Zotero's own
+   `toolbar-button` class so they match the native buttons in light and dark mode. */
 
 /* ── Dropdown Panel ── */
 #zp-dropdown-panel {

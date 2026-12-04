@@ -1,6 +1,6 @@
 ---
 name: zotero-pair
-description: Interactive commands for the user's Zotero PDF reader — explain, search, navigate, annotate.
+description: Entry point for the user's Zotero PDF reader — explain, search, navigate, annotate, and route requests to the right Zotero Pair skill (index papers, search across papers, set up search, manage note tabs).
 ---
 
 # Zotero Pair · Interactive
@@ -47,6 +47,20 @@ description: Interactive commands for the user's Zotero PDF reader — explain, 
 | `note sync` | Flush notes queued while Zotero was offline |
 | `ui toast "Done"` / `ui done "…"` | Toast in Zotero / signal skill completion |
 
+### Tabs (the extra note categories on each paper)
+| Command | Purpose |
+|---|---|
+| `tab list` | Tabs with their toolbar icon or number and whether they are searched |
+| `tab add ID [--label L] [--icon 🧪] [--description D] [--no-rag]` | Create or update a tab (re-running changes only what you pass) |
+| `tab remove ID` | Remove a custom tab (its notes stay in Zotero) |
+| `note create --key K --tab ID --body-file F` | Write a note into a tab |
+
+### Search across papers
+| Command | Purpose |
+|---|---|
+| `rag search "…" [--paper K] [--tab ID] [--mode fts]` | Hybrid semantic + keyword search with page references |
+| `rag index [KEY]` / `rag stats` | Index a paper / check the index |
+
 ### UI (User-facing navigation — ONLY when user asks)
 | Command | Purpose |
 |---|---|
@@ -54,11 +68,19 @@ description: Interactive commands for the user's Zotero PDF reader — explain, 
 | `ui tab 2` | Switch to tab (user asked "open that paper") |
 | `ui search "…"` | Search + navigate to first match |
 
-## Workflows
+## Which skill for what
 
-- **"Ingest/note this paper"** → load `../zotero-pair-note/SKILL.md`
-- **"Index all papers in this collection"** → load `../zotero-pair-note-collection/SKILL.md`
-- **"Search across papers"** → load `../zotero-pair-rag/SKILL.md`
+Users speak naturally. Match what they say to a skill, load it, and just do the work; don't ask them for command names or flags.
+
+| The user says… | Load |
+|---|---|
+| "index / summarize this paper into Zotero", "make notes for this paper" | `../zotero-pair-note/SKILL.md` |
+| "index everything in this collection", "build a literature matrix" | `../zotero-pair-note-collection/SKILL.md` |
+| "which papers say…", "find where X is discussed", "compare these papers on…" | `../zotero-pair-rag/SKILL.md` |
+| "set up search across my papers", "install semantic search", or `rag stats` fails | `../setup-rag/SKILL.md` |
+| "add a tab for…", "give the tab an icon", "what tabs do I have", "don't search the scratch tab", "put this in my X tab" | `../zotero-pair-tabs/SKILL.md` |
+| "watch Zotero for me", "connect to Zotero" | `../zotero-pair-connect/SKILL.md` |
+| "explain this", "what does Figure 2 show", "walk me through equation 3", "where is the ablation" | the sibling skills `../zotero-pair-explain/SKILL.md`, `../zotero-pair-figure/SKILL.md`, `../zotero-pair-formula/SKILL.md`, `../zotero-pair-find/SKILL.md` |
 
 ## Dual-Track Rule
 

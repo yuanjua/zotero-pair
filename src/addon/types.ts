@@ -1,3 +1,5 @@
+import type { TabMeta } from "../sdk/types.js";
+
 export interface PageState {
   pageIndex: number;
   totalPages: number;
@@ -101,5 +103,7 @@ export interface ZPContext {
   _ingestRead(params: Params): Promise<unknown>;
   _ingestPages(params: Params): Promise<unknown>;
   _ingestWrite(body: Record<string, unknown>): Promise<unknown>;
+  _getTabs(): TabMeta[];
+  _setTabs(input: unknown): TabMeta[];
   skillDone(message: string): void;
 }

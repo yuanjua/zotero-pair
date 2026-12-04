@@ -1,8 +1,8 @@
 ---
 name: zotero-pair-note-collection
-description: Batch ingest all papers in a collection and generate both per-paper indexes and a cross-paper comparative literature matrix.
+description: Batch ingest all papers in a collection and generate both per-paper indexes and a cross-paper comparative literature matrix. Use when the user says "index this collection", "summarize everything in this folder", "make notes for all these papers", or "compare the papers in my X collection".
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   prefix: "[ZP-Index]"
   tag: Agent-Summary
 ---
@@ -28,7 +28,7 @@ npx zotero-pair collection list
 npx zotero-pair collection view COLLECTION_KEY --unindexed --json
 ```
 
-If multiple collections exist, verify the target collection key with the user.
+Take the collection the user named (match by name in `collection list`); if they said "this collection", use the one `collection view` returns when run with no key. Ask only if several collections match the name.
 
 ---
 
@@ -45,6 +45,8 @@ npx zotero-pair note complete --key K \
   --catalogue-md /tmp/zp-cat-K.html --semantic-md /tmp/zp-sem-K.html \
   --message "Indexed paper N of M: TITLE"
 ```
+
+If the user also wants extra tabs on every paper ("…and an experiments note for each"), add `--tabs` to that `note complete` as described in `../zotero-pair-note/SKILL.md` ("Extra tabs"), creating the tab once beforehand with `../zotero-pair-tabs/SKILL.md`.
 
 ---
 

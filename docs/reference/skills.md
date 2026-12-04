@@ -14,6 +14,7 @@ Self-contained markdown instruction sets consumed by AI agents. Each file specif
 | `skills/zotero-pair-note/SKILL.md` | Single paper → Catalogue + Semantic Index notes | "index this paper" |
 | `skills/zotero-pair-note-collection/SKILL.md` | Batch-ingest a collection plus a cross-paper matrix | "index this collection" |
 | `skills/zotero-pair-rag/SKILL.md` | Search across all indexed papers with citations | "which papers use contrastive pretraining" |
+| `skills/zotero-pair-tabs/SKILL.md` | Create, re-icon, rename, hide from search or remove note tabs; write notes into them | "add a tab for experiments", "give it a flask icon" |
 | `skills/setup-rag/SKILL.md` | One-time semantic-search setup and model choice | "set up semantic search" |
 | `skills/zotero-pair-connect/SKILL.md` | Background listener for context-menu triggers | "connect to zotero", "watch for events" |
 

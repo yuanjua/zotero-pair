@@ -12,7 +12,7 @@ const ENDPOINT_PATHS = [
   "/zotero-pair/skill-done", "/zotero-pair/jump", "/zotero-pair/collection",
   "/zotero-pair/collections", "/zotero-pair/library-search",
   "/zotero-pair/open-tab", "/zotero-pair/read-note",
-  "/zotero-pair/capture-page", "/zotero-pair/pdf-path",
+  "/zotero-pair/capture-page", "/zotero-pair/pdf-path", "/zotero-pair/tabs",
 ] as const;
 
 export function registerEndpoints(self: ZPContext): void {
@@ -136,6 +136,18 @@ export function registerEndpoints(self: ZPContext): void {
   self._ep("/zotero-pair/notify", ["POST"], async function (this: ZPContext, req: EndpointRequest) {
     const body = typeof req.data === "string" ? JSON.parse(req.data) : req.data;
     return this._json(this._showNotification(body));
+  });
+
+  // Custom note tabs for the reader toolbar. The CLI owns config.json and pushes the list here, so the addon can
+  // number the buttons in configured order and show their icons without reading any file itself.
+  self._ep("/zotero-pair/tabs", ["GET", "POST"], async function (this: ZPContext, req: EndpointRequest) {
+    if (req.method !== "POST") return this._json({ tabs: this._getTabs() });
+    const body = typeof req.data === "string" ? JSON.parse(req.data) : req.data;
+    if (!body || !Array.isArray((body as { tabs?: unknown }).tabs)) {
+      return [400, "application/json", JSON.stringify({ error: "Body must be {\"tabs\": [{id, label, icon?}, ...]}" })];
+    }
+    const tabs = this._setTabs((body as { tabs: unknown }).tabs);
+    return this._json({ ok: true, count: tabs.length, tabs });
   });
 
   self._ep("/zotero-pair/open-tab", ["POST"], async function (this: ZPContext, req: EndpointRequest) {

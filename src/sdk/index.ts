@@ -27,7 +27,7 @@ import type {
   SearchResult, AnnotationsMapResult, ViewportResult, GraphResult,
   CollectionResult, CollectionsListResult, LibrarySearchResult,
   ItemDetailResult, ReadNoteResult, CapturePageResult,
-  WriteResult, WriteNoteSpec, OkResult, EventsResult,
+  WriteResult, WriteNoteSpec, OkResult, EventsResult, TabMeta, TabsResult,
 } from "./types.js";
 
 const ZP = "/zotero-pair";
@@ -315,6 +315,19 @@ export class ZoteroPairClient {
   /** Signal skill completion */
   async done(message = "Done", skill = ""): Promise<OkResult> {
     return this.post<OkResult>("/skill-done", { message, skill });
+  }
+
+  /**
+   * Tell the addon which custom note tabs exist (config order, labels, icons) so the reader toolbar can number
+   * and decorate their buttons. Cosmetic: callers treat failure (Zotero closed) as non-fatal.
+   */
+  async setTabs(tabs: TabMeta[]): Promise<TabsResult> {
+    return this.post<TabsResult>("/tabs", { tabs });
+  }
+
+  /** The custom-tab list the addon currently holds. */
+  async getTabs(): Promise<TabsResult> {
+    return this.get<TabsResult>("/tabs");
   }
 
   /** Switch to reader tab (0-based index) */

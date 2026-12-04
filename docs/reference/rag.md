@@ -56,7 +56,7 @@ Not sure it worked? `npx zotero-pair doctor` checks every piece.
 | | |
 |---|---|
 | Node.js | 18+ |
-| Python | 3.9+ — **optional**, only for offline full-text extraction (step 2) |
+| Python | 3.11+ — **optional**, only for offline full-text extraction (step 2) |
 | Disk | ~0.4 GB for the defaults, plus ~1 MB of index and ~2 MB of extraction cache per paper |
 | Platforms | macOS (Apple Silicon, Intel), Linux (x86_64, ARM64), Windows (x86_64) |
 
@@ -110,7 +110,7 @@ tar xzf "$env:TEMP\sqlite-vector.tar.gz" -C "$env:USERPROFILE\.zpdb"
 
 ::: details Python environment by hand
 
-Any Python 3.9+ that can `import pymupdf4llm` is found automatically. Searched in order: `./.venv`, the Zotero Pair install's `.venv`, `~/.zpdb/.venv`, then `python3` on your `PATH`.
+Any Python that can `import pymupdf4llm` is found automatically. Searched in order: `./.venv`, the Zotero Pair install's `.venv`, `~/.zpdb/.venv`, then `python3` on your `PATH`. `rag setup` itself needs Python **3.11 or newer** to build its private environment (`pymupdf4llm` 2.x requires it) and tries `python3`, then `python3.13` … `python3.11` (Windows: `py -3`, `python`, `py -3.13` …); if only an older Python is found it says so and tells you what to install.
 
 ```bash
 python3 -m venv ~/.zpdb/.venv
