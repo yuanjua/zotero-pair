@@ -1,46 +1,27 @@
-# Dependencies
 node_modules/
-.venv/
-
-# Build output
 dist/
 *.js.map
-*.xpi
+.DS_Store
+tmp/
+*.log
 addon/zotero-pair.js
-client/dist/
-
-# VitePress
-docs/.vitepress/dist/
 docs/.vitepress/cache/
 
-# Separate projects
-llm-for-zotero/
-paseo/
+# Python env used for PDF extraction (pymupdf4llm)
+.venv/
+__pycache__/
 
-# Browser testing artifacts
-.playwright-mcp/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Editor
-*.swp
-*.swo
-*~
-.idea/
-.vscode/
-
-# Environment
+# Personal / local-only config — never commit (CLI reads ./.zotero-pair.json from the cwd)
+.zotero-pair.json
 .env
 .env.*
 
-# Python
-__pycache__/
-*.pyc
+# Build / test / packaging output
+coverage/
+*.tgz
 
-# Logs
-*.log
+# Third-party dev tool (Debug Bridge) — documented, never committed or published
+debug-bridge-*.xpi
 
-# Temporary
-/tmp/
+# End-to-end test work dirs (scripts/e2e)
+.e2e/

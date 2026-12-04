@@ -1,139 +1,79 @@
 # Customization
 
-Zotero Pair plans to support user configuration via a YAML file. This page describes the design and what will be configurable.
+What you can change today, and what is still planned.
 
-::: info Status
-This is a design document. The YAML config system is not yet implemented — the addon currently uses hardcoded defaults. See [Roadmap](/project/roadmap) for timeline.
-:::
+## Config file
 
-## Config File
+Zotero Pair reads a single JSON file — the first of:
 
-`zotero-pair.config.yml` in the Zotero profile directory or the addon's data directory:
+1. `$ZP_CONFIG_PATH`
+2. `./.zotero-pair.json` (project-local)
+3. `~/.zpdb/config.json` (honours `ZPDB_DIR`)
 
-```yaml
-# zotero-pair.config.yml
-
-widget:
-  enabled: true
-  position: top-right        # top-right | top-left | bottom-right | bottom-left
-
-  buttons:
-    - id: ingest
-      label: Index
-      icon: "⚡"
-      skill: zotero-pair-note
-      tooltip: "Build structured notes for this paper"
-
-    - id: explain
-      label: Explain
-      icon: "💡"
-      skill: explain
-      tooltip: "Explain the current page"
-
-    - id: crop
-      label: Figure
-      icon: "📸"
-      skill: crop
-      tooltip: "Analyze visible figures"
-
-    # Users can add custom buttons:
-    - id: summarize
-      label: Summary
-      icon: "📋"
-      skill: my-custom-summarize
-      tooltip: "Generate a one-paragraph summary"
-
-notes:
-  prefix: "[ZP-Index]"       # prefix for generated note titles
-  tag: Agent-Summary          # tag applied to all generated notes
-  catalogue_tag: ZP-Catalogue
-  semantic_tag: ZP-SemanticIndex
-
-  # Semantic Index structure template
-  semantic_sections:
-    - field: "What"
-      prompt: "What was done or measured?"
-    - field: "How it compares"
-      prompt: "How does it compare to prior work or alternatives?"
-    - field: "Why it matters"
-      prompt: "Why does it matter — what's the causal mechanism?"
-    - field: "Takeaway"
-      prompt: "One-sentence conclusion."
-
-collection:
-  default_source: sidebar     # sidebar | reader
-  skip_indexed: true          # skip papers with existing [ZP-Index] notes
-  notify_interval: 1          # send progress toast every N papers
-
-events:
-  buffer_size: 500
-  long_poll_timeout: 50       # seconds per poll cycle
+```json
+{
+  "version": 1,
+  "notePrefix": "[ZP-Index]",
+  "defaultTag": "Agent-Summary",
+  "model": "hotchpotch/bekko-embedding-v1-a8m",
+  "tabs": [
+    {
+      "id": "experiments",
+      "label": "Experiments",
+      "tag": "ZP-Tab:experiments",
+      "titleTemplate": "[ZP-Index] Experiments",
+      "description": "Ablation tables, hyperparameters and metrics",
+      "rag": { "enabled": true }
+    }
+  ]
+}
 ```
 
-## What's Configurable
+| Key | Effect | Default |
+|-----|--------|---------|
+| `notePrefix` | Title prefix of every generated note. Also how `note list` and `rag sync` recognise Zotero Pair notes | `[ZP-Index]` |
+| `defaultTag` | Tag added to every generated note | `Agent-Summary` |
+| `model` | Embedding model for [semantic search](/reference/rag#embedding-models) — set with `rag set-model` | `hotchpotch/bekko-embedding-v1-a8m` |
+| `tabs[]` | Note tabs in addition to the two built-in ones | — |
 
-### Widget Buttons
+A missing or unreadable file silently falls back to the defaults, and `zp tab list` shows the effective configuration.
 
-The `buttons` array defines what appears in the floating toolbar. Each button maps to a skill name emitted in the `ui-trigger-skill` event. Users can:
+## Note tabs
 
-- **Reorder** buttons by changing array order
-- **Remove** built-in buttons by omitting them
-- **Add** custom buttons that trigger custom skills
-- **Change labels and icons** for built-in buttons
+Every paper can carry several child notes, one per **tab**. Two are built in:
 
-The `skill` value is emitted as `data.skill` in the event. The connected agent's skill dispatch table must handle it.
+| Tab | Purpose |
+|-----|---------|
+| `catalogue` | Hyperlinked map of sections, figures, tables, equations and algorithms |
+| `semantic_index` | Cornell-style synthesis: cue questions, mechanisms, evidence, takeaways |
 
-### Note Format
-
-The `notes` section controls how generated notes are structured:
-
-- `prefix` — title prefix for generated notes (used for duplicate detection)
-- Tags for categorization and filtering
-- `semantic_sections` — the fields within each Semantic Index section. Default is What/How/Why/Takeaway (Cornell+MIT), but users can customize:
-
-```yaml
-# Example: simpler 2-field format
-semantic_sections:
-  - field: "Summary"
-    prompt: "What is the key contribution?"
-  - field: "Implications"
-    prompt: "What does this mean for the field?"
-```
-
-```yaml
-# Example: detailed 5-field format
-semantic_sections:
-  - field: "Objective"
-    prompt: "What problem does this address?"
-  - field: "Method"
-    prompt: "How is it solved?"
-  - field: "Results"
-    prompt: "What are the quantitative outcomes?"
-  - field: "Limitations"
-    prompt: "What are the acknowledged limitations?"
-  - field: "Takeaway"
-    prompt: "One-sentence summary."
-```
-
-The prompts are included in the skill file so the agent knows what to generate for each field.
-
-### Collection Behavior
-
-- `default_source` — whether `collection` checks the sidebar or reader paper first
-- `skip_indexed` — whether to skip already-indexed papers during batch ingestion
-- `notify_interval` — how often to send progress toasts during batch processing
-
-## How Config Gets Loaded
-
-The addon reads the config at startup and merges with defaults. The CLI can also read it to include custom settings in skill file generation. The config is exposed via:
+Add your own for whatever your workflow needs — experiments, critique, code notes, a scratchpad:
 
 ```bash
-npx zotero-pair config          # dump current effective config
-npx zotero-pair config --key widget.buttons  # specific key
+npx zotero-pair tab add experiments --label "Experiments" \
+  --description "Ablation tables, hyperparameters and metrics"
+npx zotero-pair tab add scratch --label "Scratchpad" --no-rag   # not searchable
+npx zotero-pair tab list
+npx zotero-pair tab remove scratch
 ```
 
-## Custom Skills
+A custom tab gets:
 
-Beyond configuring buttons, users can write entirely custom skills as `SKILL.md` files. A button's `skill` field maps to whatever skill dispatch the connected agent implements. The skill file describes the protocol; the button triggers it.
+- its own Zotero tag (`ZP-Tab:<id>`) and title (`[ZP-Index] <Label>`);
+- a button in the reader toolbar that opens a dropdown of that tab's notes (it appears for papers that have notes in the tab);
+- a `--tab <id>` target for `note create`, or `--tabs experiments=exp.md,critique=crit.md` to write several at once;
+- its own `source_type` in the search index, so `rag search "…" --tab experiments` can restrict a query to it. `"rag": { "enabled": false }` (or `--no-rag`) keeps a tab out of the index.
 
-Example: a "Literature Review" button that triggers a custom skill generating a comparative table across papers in the collection.
+The `description` is guidance for the agent: it tells it what belongs in the tab.
+
+## Custom skills
+
+Agent behaviour lives in `SKILL.md` files, so changing it means editing or adding one — no code involved. See [Skill File Format](/reference/skills). A skill can use any CLI command, including your custom tabs.
+
+## Not yet configurable
+
+These are planned (see the [Roadmap](/project/roadmap)) but are fixed in the addon today:
+
+- toolbar button set, order and position, and which skill a button triggers;
+- the section template used for the Semantic Index;
+- per-collection behaviour, such as skipping already-indexed papers during batch ingestion.

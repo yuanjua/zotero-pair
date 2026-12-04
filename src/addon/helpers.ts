@@ -180,3 +180,27 @@ export function findMatchRects(
   }
   return matches;
 }
+
+export function parsePageList(spec: string | null | undefined, maxPage = 9999): number[] {
+  if (!spec) return [];
+  const result: number[] = [];
+  const parts = spec.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const part of parts) {
+    if (part.includes("-")) {
+      const [startStr, endStr] = part.split("-");
+      const start = parseInt(startStr, 10);
+      const end = parseInt(endStr, 10);
+      if (!isNaN(start) && !isNaN(end)) {
+        for (let p = Math.max(1, start); p <= Math.min(maxPage, end); p++) {
+          if (!result.includes(p)) result.push(p);
+        }
+      }
+    } else {
+      const p = parseInt(part, 10);
+      if (!isNaN(p) && p >= 1 && p <= maxPage && !result.includes(p)) {
+        result.push(p);
+      }
+    }
+  }
+  return result.sort((a, b) => a - b);
+}

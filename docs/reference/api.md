@@ -1,6 +1,8 @@
 # REST API
 
-Base: `http://127.0.0.1:23119/zotero-pair`. All responses JSON. Errors: HTTP 4xx/5xx with `{"error": "..."}`.
+Base: `http://127.0.0.1:23119/zotero-pair` (port from `extensions.zotero.httpServer.port`; override with `ZOTERO_BASE_URL`). All responses JSON. Errors: HTTP 4xx/5xx with `{"error": "..."}`.
+
+You normally don't call these directly — the [CLI](/reference/cli) and SDK wrap them, and add offline fallbacks. They are documented for people building their own tooling on top of the addon.
 
 ## GET
 
@@ -20,7 +22,14 @@ Base: `http://127.0.0.1:23119/zotero-pair`. All responses JSON. Errors: HTTP 4xx
 | `/graph` | `key` | Tag-sharing siblings, collections, history |
 | `/collection` | `key`, `source` | Items with `hasIndex`, `collections[]`; sidebar-first |
 | `/ingest` | `key` | Meta, outline, pages[{text, citations}], existingNotes |
-| `/events` | `wait` (seconds) | Long-poll; returns `{events: [...]}` |
+| `/ingest-pages` | `from`, `to` (max 8 pages per call), `key` | Page text and citations for a page range |
+| `/capture-page` | `page` or `pages` (list/range), `maxDim` (default 1200) | Base64 PNG of any page, rendered off-screen — the reader's viewport is never moved |
+| `/collections` | — | All collections with item counts |
+| `/library-search` | `query`, `tag`, `author`, `limit` | Library items matching title/author/tag |
+| `/pdf-path` | `key` (default: active reader) | Item key, attachment key, local PDF path, content type |
+| `/read-note` | `key`, `prefix` (default `[ZP-Index]`), `all=true` | Child notes whose title starts with `prefix` (HTML, text, tags, version); latest version only unless `all=true` |
+| `/jump` | `page`, `target`, `attach`, `x`, `y`, `w`, `h` | Navigate the reader (the handler behind `zotero://note/jump` links) |
+| `/events` | `since` (epoch ms; default: the last 20 events) | Buffered events newer than `since`: `{events: [...], bufferSize}`. A snapshot, not a long-poll — clients poll it (`zp watch` does) |
 
 ## POST
 
@@ -30,7 +39,7 @@ Base: `http://127.0.0.1:23119/zotero-pair`. All responses JSON. Errors: HTTP 4xx
 | `/annotate` | `{text, comment, color, page, type}` | Create annotation |
 | `/search` | `{query, maxResults, navigate}` | Search text; return matches with rects |
 | `/notify` | `{headline, message, timeout}` | Toast notification |
-| `/exec` | `{code}` | JS eval in Zotero runtime; returns `{ok, result}` |
+| `/open-tab` | `{index}` (0-based, reader tabs only) or `{tabId}` | Switch to an open reader tab |
 | `/ingest-write` | `{parentKey, prefix, tag, deleteExisting, notes[]}` | Create child notes |
 | `/skill-done` | `{skill, message}` | Signal completion; clear `_skillBusy` |
 
@@ -44,10 +53,21 @@ Override with `source=sidebar` or `source=reader`.
 
 ## Event Types
 
+Events are flat objects `{type, timestamp, ...fields}` kept in a ring buffer in the addon.
+
 | Type | Fields |
 |------|--------|
-| `page-change` | `page`, `totalPages` |
-| `text-select` | `text`, `page` |
-| `reader-open` | `itemKey`, `title` |
-| `ui-trigger-skill` | `skill` (`ingest`\|`explain`\|`crop`), `data` |
-| `annotation-add` | `key`, `page`, `text` |
+| `reader-open` / `reader-switch` / `reader-close` | `itemKey`, `title`, `page` / `from`, `to`, `title` / — |
+| `page-change` | `itemKey`, `from`, `to` (page changed through navigation) |
+| `scroll-page` | `itemKey`, `from`, `to` (page changed by scrolling, debounced) |
+| `text-select` | `itemKey`, `page`, `text` |
+| `tab-select` / `tab-open` / `tab-close` | `tabId` |
+| `tab-switch` | `tabId`, `title` (after `/open-tab`) |
+| `annotation-add` / `annotation-modify` | `key`, `type`, `text`, `comment`, `page` |
+| `item-add` / `item-modify` | `itemIds` |
+| `navigate`, `annotate`, `search`, `search-navigate`, `ingest-write` | echoes of what the API itself just did |
+| `ui-trigger-skill` | `skill` (path of a skill file), `itemKeys`, `triggeredFrom` — emitted by the item context-menu entry **Zotero Pair: Build RAG Index** |
+
+::: tip Arbitrary code execution
+There is deliberately **no** endpoint that evaluates arbitrary code in the addon. `zp exec` exists only for developers and goes through the separately-installed [Debug Bridge](/guide/development), not through this API.
+:::

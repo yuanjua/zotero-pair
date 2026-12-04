@@ -1,17 +1,17 @@
 import type {
-  LongPollWaiter, DwellEntry, EventPayload, PageState,
-  ReaderInternals, NotifyBody, Params, ButtonConfig,
+  DwellEntry, EventPayload, PageState,
+  ReaderInternals, NotifyBody, Params,
 } from "./types.js";
 import { fmtCreators } from "./helpers.js";
 import { registerEndpoints, unregisterEndpoints } from "./endpoints.js";
 import {
-  injectUI, executeJump, isAgentConnected, isCurrentPaperIndexed,
-  updateButtonStates, showNotification, getIndexNoteHtml, triggerSkill,
+  injectUI, executeJump, isCurrentPaperIndexed,
+  updateButtonStates, showNotification,
 } from "./ui.js";
 import {
-  captureSnapshot, getItemDetail, getContext, getScreenshot, getOutline,
+  captureSnapshot, getItemDetail, getContext, getScreenshot, capturePageOffscreen, getOutline,
   getPageText, getCitations, getAnnotationsMap, searchPdf, getViewport,
-  getGraph, getCollectionDetail, ingestRead, ingestPages, ingestWrite,
+  getGraph, getCollectionDetail, listCollections, searchLibrary, ingestRead, ingestPages, ingestWrite,
   itemView, getAnnotations, getFullText,
 } from "./data.js";
 
@@ -29,27 +29,13 @@ var ZoteroPair: any = {
   _dwellMap: {} as Record<string, number>,
   _dwellCurrent: null as DwellEntry | null,
   _pageVisitCount: {} as Record<string, number>,
-  _longPollWaiters: [] as LongPollWaiter[],
   _lastVisualHash: null as string | null,
   _lastScreenshotCache: null as { hash: string; image: string } | null,
   _cssInjected: false,
   _injectedContextMenu: false,
-  _skillBusy: false,
   _hookedNoteEditors: new WeakSet<Element>(),
 
   _currentPaperIndexed: false,
-  _lastAgentPollTime: 0,
-
-  _config: {
-    buttons: [
-      { id: "index", label: "Index", skill: "skills/zotero-pair-note/SKILL.md", prompt: "Build structured notes for this paper", showWhen: "not-indexed" },
-      { id: "explain", label: "Explain", skill: "skills/zotero-pair-explain/SKILL.md", prompt: "Explain what I see on this page", children: [
-        { id: "explain-page", label: "This Page", skill: "skills/zotero-pair-explain/SKILL.md", prompt: "Explain the text on this page" },
-        { id: "figure", label: "Figure", skill: "skills/zotero-pair-figure/SKILL.md", prompt: "Analyze visible figures or diagrams" },
-        { id: "formula", label: "Formula", skill: "skills/zotero-pair-formula/SKILL.md", prompt: "Extract and explain this equation or formula" },
-      ] },
-    ] as ButtonConfig[],
-  },
 
   // ── Lifecycle ──
 
@@ -57,11 +43,11 @@ var ZoteroPair: any = {
     this.id = id;
     this.version = version;
     this.rootURI = rootURI;
-    this._loadConfig();
     this._registerEndpoints();
     this._registerNotifiers();
     this._startReaderPolling();
     this._injectCSS();
+    Zotero.ZoteroPair = this; // dev handle for the Debug Bridge, e.g. `return Zotero.ZoteroPair._lastReaderState`
     Zotero.debug("[ZoteroPair] initialized v" + version);
   },
 
@@ -75,28 +61,9 @@ var ZoteroPair: any = {
       this._pollTimer.cancel();
       this._pollTimer = null;
     }
-    for (const w of this._longPollWaiters) { try { w.resolve?.(); } catch (_) {} }
-    this._longPollWaiters = [];
     this._unregisterEndpoints();
+    delete (Zotero as { ZoteroPair?: unknown }).ZoteroPair;
     Zotero.debug("[ZoteroPair] shut down");
-  },
-
-  // ── Config Persistence ──
-
-  _loadConfig() {
-    try {
-      const raw = Zotero.Prefs?.get?.("extensions.zotero-pair.buttons") as string | undefined;
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) this._config.buttons = parsed;
-      }
-    } catch (_) {}
-  },
-
-  _saveConfig() {
-    try {
-      Zotero.Prefs?.set?.("extensions.zotero-pair.buttons", JSON.stringify(this._config.buttons));
-    } catch (_) {}
   },
 
   // ── CSS Injection ──
@@ -107,12 +74,13 @@ var ZoteroPair: any = {
       const win = Zotero.getMainWindow();
       if (!win) return;
       const doc = win.document;
-      if (doc.getElementById("zp-stylesheet")) return;
+      const existing = doc.getElementById("zp-stylesheet");
+      if (existing) existing.remove();
       const link = doc.createElement("link");
       link.id = "zp-stylesheet";
       link.rel = "stylesheet";
       link.type = "text/css";
-      (link as HTMLLinkElement).href = this.rootURI + "zotero-pair.css";
+      (link as HTMLLinkElement).href = this.rootURI + "zotero-pair.css?v=" + Date.now();
       doc.documentElement.appendChild(link);
       this._cssInjected = true;
     } catch (_) {}
@@ -152,8 +120,6 @@ var ZoteroPair: any = {
     const evt: EventPayload = { type, timestamp: new Date().toISOString(), ...data };
     this._eventBuffer.push(evt);
     if (this._eventBuffer.length > this._maxBufferSize) this._eventBuffer.shift();
-    const waiters = this._longPollWaiters.splice(0);
-    for (const w of waiters) { try { w.resolve?.(); } catch (_) {} }
   },
 
   _registerNotifiers() {
@@ -369,18 +335,30 @@ var ZoteroPair: any = {
 
       const openTabs: Array<Record<string, unknown>> = [];
       try {
+        let tabIndex = 0;
         for (const tab of tabs._tabs) {
-          if (tab.type !== "reader") continue;
-          const r = Zotero.Reader.getByTabID(tab.id);
-          if (!r) continue;
-          const att = Zotero.Items.get(r.itemID) as ZoteroItem;
-          const par = att?.parentItem || att;
-          openTabs.push({
-            tabId: tab.id,
-            itemKey: par?.key || att?.key || "",
-            title: par?.getField?.("title") || "Untitled",
-            selected: tab.id === tabs.selectedID,
-          });
+          if (tab.type === "reader" || tab.type === "reader-unloaded") {
+            const isSelected = tab.id === tabs.selectedID;
+            const entry: Record<string, unknown> = {
+              index: tabIndex,
+              tabId: tab.id,
+              selected: isSelected,
+            };
+            if (tab.type === "reader") {
+              const r = Zotero.Reader.getByTabID(tab.id);
+              if (r) {
+                const att = Zotero.Items.get(r.itemID) as ZoteroItem;
+                const par = att?.parentItem || att;
+                entry.itemKey = par?.key || att?.key || "";
+                entry.title = par?.getField?.("title") || "Untitled";
+              }
+            } else {
+              entry.title = tab.title || "Untitled";
+              entry.unloaded = true;
+            }
+            openTabs.push(entry);
+            tabIndex++;
+          }
         }
       } catch (_) {}
 
@@ -398,13 +376,20 @@ var ZoteroPair: any = {
       const visualChanged = visualHash !== this._lastVisualHash;
       if (visualChanged) { this._lastVisualHash = visualHash; this._lastScreenshotCache = null; }
 
+      let pageLabel: string | null = null;
+      try {
+        const iw2 = reader._iframeWindow?.wrappedJSObject;
+        const labels = iw2?._reader?._primaryView?._pageLabels;
+        if (labels && page !== null) pageLabel = labels[page - 1] || null;
+      } catch (_) {}
+
       return {
         active: true, tabId: tabs.selectedID,
         itemKey: parentItem.key, attachmentKey: attachmentItem.key,
         title: parentItem.getField("title") || "Untitled",
         creators: fmtCreators(parentItem.getCreators()),
         date: parentItem.getField("date") || "",
-        page, totalPages,
+        page, pageLabel, totalPages,
         selectedText: selectedText || null,
         annotationCount, visualHash, visualChanged,
         attention: { dwellMs, visitCount },
@@ -419,17 +404,13 @@ var ZoteroPair: any = {
 
   _injectUI() { injectUI(this); },
   _executeJump(jump: any) { executeJump(this, jump); },
-  _isAgentConnected() { return isAgentConnected(this); },
-  _isCurrentPaperIndexed() { return isCurrentPaperIndexed(this); },
-  _updateButtonStates() { updateButtonStates(this); },
   _showNotification(body: NotifyBody) { return showNotification(body); },
-  _getIndexNoteHtml(tag: string) { return getIndexNoteHtml(this, tag); },
-  _triggerSkill(skill: string, prompt: string, label: string) { triggerSkill(this, skill, prompt, label); },
 
   async _captureSnapshot(params: Params) { return captureSnapshot(this, params); },
   async _getItemDetail(key: string) { return getItemDetail(this, key); },
   async _getContext(params: Params) { return getContext(this, params); },
   async _getScreenshot(params: Params) { return getScreenshot(this, params); },
+  async _capturePageOffscreen(params: Params) { return capturePageOffscreen(this, params); },
   async _getOutline() { return getOutline(this); },
   async _getPageText(params: Params) { return getPageText(this, params); },
   async _getCitations(params: Params) { return getCitations(this, params); },
@@ -438,6 +419,8 @@ var ZoteroPair: any = {
   async _getViewport() { return getViewport(this); },
   async _getGraph(params: Params) { return getGraph(this, params); },
   async _getCollectionDetail(params: Params) { return getCollectionDetail(this, params); },
+  async _listCollections() { return listCollections(this); },
+  async _searchLibrary(params: Params) { return searchLibrary(this, params); },
   async _ingestRead(params: Params) { return ingestRead(this, params); },
   async _ingestPages(params: Params) { return ingestPages(this, params); },
   async _ingestWrite(body: Record<string, unknown>) { return ingestWrite(this, body); },
@@ -447,7 +430,6 @@ var ZoteroPair: any = {
   async _getFullText(item: ZoteroItem, maxChars: number) { return getFullText(item, maxChars); },
 
   skillDone(message: string) {
-    this._skillBusy = false;
     this._currentPaperIndexed = isCurrentPaperIndexed(this);
     updateButtonStates(this);
     if (message) this._showNotification({ headline: "Skill Complete", message });

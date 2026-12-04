@@ -1,160 +1,41 @@
-/* Zotero Pair — Floating Skill Bar & Dropdown Panel */
+/* Zotero Pair — Reader Toolbar Buttons & Dropdown Panel */
 
-#zp-skill-container {
-  position: fixed;
-  top: 68px;
-  right: 12px;
-  z-index: 9999;
+/* ── Toolbar Buttons ── */
+/* Match Zotero native toolbar-button size with subtle accent */
+
+#zp-toolbar-btns {
   display: flex;
   align-items: center;
-  gap: 5px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(8px);
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 4px 10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  gap: 2px;
+  margin: 0 2px;
+  padding-left: 4px;
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-#zp-agent-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-  transition: all 0.2s;
-}
-#zp-agent-dot.connected {
-  background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
-}
-#zp-agent-dot.disconnected {
-  background: #94a3b8;
-  box-shadow: none;
-}
-
-#zp-status-label {
-  font-size: 11px;
-  font-weight: 500;
-  white-space: nowrap;
-  margin-right: 2px;
-}
-#zp-status-label.connected { color: #065f46; }
-#zp-status-label.disconnected { color: #94a3b8; }
-
-.zp-separator {
-  width: 1px;
-  height: 18px;
-  background: #e2e8f0;
-  flex-shrink: 0;
-}
-
-/* Unified button style — all buttons share this base */
-.zp-btn {
-  font-size: 11.5px;
-  font-weight: 500;
-  padding: 3px 9px;
-  border-radius: 5px;
-  border: 1px solid #d1d5db;
-  background: #f9fafb;
-  color: #374151;
-  cursor: pointer;
-  transition: all 0.15s;
-  font-family: inherit;
-  outline: none;
-  white-space: nowrap;
-}
-.zp-btn:hover {
-  background: #f3f4f6;
-  border-color: #9ca3af;
-}
-.zp-btn:active {
-  background: #e5e7eb;
-}
-
-/* Busy state — pulsing while agent is working */
-.zp-btn.zp-busy {
-  opacity: 0.6;
-  pointer-events: none;
-}
-
-/* Info badge */
-#zp-info-badge {
+.zp-toolbar-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.zp-toolbar-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #1e293b;
+}
+.zp-toolbar-btn:active {
+  background: rgba(0, 0, 0, 0.10);
+}
+.zp-toolbar-btn svg {
   width: 16px;
   height: 16px;
-  border-radius: 50%;
-  font-size: 10px;
-  font-weight: 600;
-  color: #9ca3af;
-  border: 1px solid #d1d5db;
-  background: transparent;
-  cursor: help;
-  flex-shrink: 0;
-  margin-left: 2px;
-  transition: all 0.15s;
-  font-family: inherit;
-}
-#zp-info-badge:hover {
-  color: #374151;
-  border-color: #9ca3af;
-  background: #f3f4f6;
-}
-
-/* Dropdown arrow inside button */
-.zp-arrow {
-  font-size: 9px;
-  margin-left: 2px;
-  opacity: 0.6;
-}
-
-/* Button group (button + dropdown menu) */
-.zp-btn-group {
-  position: relative;
-  display: inline-flex;
-}
-
-/* Dropdown menu */
-.zp-menu {
-  display: none;
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
-  min-width: 130px;
-  padding: 3px;
-  z-index: 10000;
-  font-family: inherit;
-}
-.zp-menu.open { display: block; }
-
-.zp-menu-item {
-  display: block;
-  width: 100%;
-  padding: 5px 10px;
-  border: none;
-  background: none;
-  text-align: left;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: #374151;
-  border-radius: 4px;
-  cursor: pointer;
-  font-family: inherit;
-  white-space: nowrap;
-}
-.zp-menu-item:hover {
-  background: #f3f4f6;
-  color: #111827;
-}
-.zp-menu-item:active {
-  background: #e5e7eb;
 }
 
 /* ── Dropdown Panel ── */
@@ -245,4 +126,32 @@
 #zp-dropdown-content strong, #zp-dropdown-content b {
   font-weight: 600;
   color: #1e293b;
+}
+
+/* ── Jump Target Visual Pulse ── */
+.zp-jump-pulse {
+  position: absolute;
+  pointer-events: none;
+  z-index: 999;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.16);
+  border: 2px solid #2563eb;
+  box-shadow: 0 0 14px rgba(37, 99, 235, 0.5);
+  animation: zpPulseFade 2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes zpPulseFade {
+  0% {
+    opacity: 1;
+    transform: scale(0.98);
+    box-shadow: 0 0 18px rgba(37, 99, 235, 0.7);
+  }
+  40% {
+    opacity: 0.9;
+    transform: scale(1.01);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
 }

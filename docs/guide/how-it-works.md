@@ -2,30 +2,24 @@
 
 ## Endpoint Registration
 
-The addon registers HTTP endpoints via `Zotero.Server.Endpoints` on the existing server at `localhost:23119`. This is the same server the Zotero Connector uses — no additional process required.
+The Zotero Pair addon registers HTTP endpoints via `Zotero.Server.Endpoints` on Zotero's built-in server at `localhost:23119`. This is the same server the Zotero Connector browser extension uses — no additional ports, no additional processes.
 
-Each endpoint is a path under `/zotero-pair/`:
-
-```js
-this._ep("/zotero-pair/reader", ["GET"], async function (req) {
-  return this._json(this._getReaderState());
-});
+```
+Agent CLI → HTTP GET/POST localhost:23119/zotero-pair/* → Zotero Pair addon → response
 ```
 
-Read operations are GET; write operations are POST with JSON bodies.
+The addon exposes 25+ endpoints — one for each operation (reading state, page text, annotations, search, writing notes, etc.). Each endpoint is a focused, safe operation with no arbitrary code execution.
 
 ## Reader State Pipeline
 
-When an agent calls `npx zotero-pair reader`, the addon:
+When an agent calls `npx zotero-pair status`, the addon:
 
-1. Gets the selected tab via `Zotero.getMainWindow().Zotero_Tabs.selectedID`
-2. Retrieves the reader instance: `Zotero.Reader.getByTabID(tabID)`
-3. Reads the item via `Zotero.Items.get(reader.itemID)`
+1. Gets the active tab via `Zotero.getMainWindow().Zotero_Tabs.selectedID`
+2. Retrieves the reader: `Zotero.Reader.getByTabID(tabID)`
+3. Reads the item metadata via `Zotero.Items.get(reader.itemID)`
 4. Extracts page index from the PDF viewer state
-5. Calls `reader.getSelectedText()` for any user selection
-6. Collects per-page dwell time from the attention tracker
-
-The response is a JSON snapshot: item key, title, page number, total pages, selected text, and attention data.
+5. Calls `reader.getSelectedText()` for user selections
+6. Enumerates all open reader tabs
 
 ## PDF.js Bridge
 
@@ -33,57 +27,62 @@ The addon accesses Zotero's internal PDF.js through the reader iframe:
 
 ```
 reader._iframeWindow.wrappedJSObject._reader._primaryView
-  ├── _pdfPages[n]       # structured page data
-  │   ├── chars[]         # character array with rect, font, size
-  │   ├── overlays[]      # citation/reference overlays
-  │   └── viewBox         # page dimensions [0,0,w,h]
-  ├── _pages[n]           # rendered page objects
-  │   └── _originalPage.pdfPage  # pdf.js page proxy (operator list access)
-  ├── _outline            # document TOC
-  └── _findController     # internal search
+  ├── _pdfPages[n]         # structured page data
+  │   ├── chars[]           # character array with rect, font, size
+  │   └── overlays[]        # citation/reference overlays
+  ├── _pages[n]             # rendered page objects
+  ├── _outline              # document TOC
+  └── _findController       # internal search
 ```
 
-The `pagetext` endpoint exposes `chars[]` data aggregated into lines or words with bounding boxes. The `citations` endpoint exposes `overlays[]`. The operator list (via `pdfPage.getOperatorList()`) enables image detection — opcodes 85-87 indicate raster images.
+The `paper page` command exposes `chars[]` data as text lines with bounding boxes. The `paper citations` command exposes `overlays[]`.
 
-## Event System
+## RAG Pipeline
 
-User actions (page navigation, text selection, reader tab changes, toolbar button clicks) are buffered in `_eventBuffer[]` (capped at 500 entries). The `/events` endpoint implements HTTP long-polling:
+The semantic search module indexes two sources per paper into a local SQLite database — the `[ZP-Index]` notes and the paper's **full PDF text** — see the [RAG reference](/reference/rag) for install, models and configuration.
 
-1. Agent calls `GET /events?wait=30`
-2. If buffer has events, they're flushed immediately
-3. If empty, the request hangs via a Promise that resolves when new events arrive or timeout expires
-4. The agent processes events and re-polls
+```
+Notes (HTML) ──► text ───────────────────────────────┐
+                                                     ├─► chunk ─► embed ─► SQLite ┬─ vectors (sqlite-vector, cosine)
+PDF ─► pymupdf4llm (offline, per page) ─► clean ─────┘   ≤400 tokens   384-dim    └─ FTS5 keywords (BM25)
+        └─ fallback: live reader (only pages near the viewport — reported as partial)
+```
 
-Active long-poll waiters are tracked in `_longPollWaiters[]`. While any waiter is connected, the UI widget shows "Agent Ready" (green dot). The `_skillBusy` flag controls per-button loading state during skill execution.
+- **Per-page text keeps page numbers exact.** Each page is chunked on its own; chunks without a heading inherit the section heading from the page before.
+- **Chunking is token-aware.** Prose splits on sentences, tables by row (header repeated), code by line; Chinese/Japanese count one token per character.
+- **Keyword index is language-aware.** Chinese/Japanese are indexed as character pairs, so phrase queries match inside sentences.
 
-## Collection Resolution
+Queries run both search paths and merge results with **Reciprocal Rank Fusion (RRF)**:
 
-The `/collection` endpoint resolves the target collection with this priority:
+```
+User query → embed → vector search (top-K)  ──┐
+                  └→ FTS5 search (top-K)    ──┤→ RRF merge → ranked results
+```
 
-1. `key` parameter → `Zotero.Collections.getByLibraryAndKey(1, key)`
-2. Sidebar selection → `Zotero.getActiveZoteroPane().getSelectedCollection()`
-3. Reader paper → `parentItem.getCollections()[0]`
+Filters (paper, source type) are applied inside the database *before* the result limit, so a filtered search still returns a full page of hits.
 
-The `source` query parameter (`sidebar` or `reader`) skips steps to force a specific resolution path. The response includes `source` indicating which path was taken, and each item includes a `collections[]` array showing all collection memberships.
+### Freshness
 
-## Note Ingestion Pipeline
+A source is re-indexed only when something relevant changed:
 
-The `/ingest` endpoint extracts:
-- Item metadata (title, creators, date, abstract, DOI, tags)
-- Document outline from `_primaryView._outline`
-- Per-page text from `chars[]`, concatenated into reading order
-- Citation data from `overlays[]`
-- Existing notes (for duplicate detection via `[ZP-Index]` prefix)
+1. **Notes:** only the newest version of each note family is indexed (`Catalogue v3`, not v1–v2); superseded and deleted notes are removed.
+2. **Content:** a content hash plus the chunking-pipeline version decide whether text changed; unchanged sources cost no embedding work.
+3. **Model:** each source remembers the model that embedded it. After `rag set-model`, old vectors are excluded from vector search (never mixed) until `rag reindex`.
+4. **Atomic:** old chunks are deleted and new ones inserted in a single transaction, so a failed run leaves the previous index intact.
 
-The agent generates two HTML notes (Catalogue and Semantic Index) and writes them back via `/ingest-write`, which:
-1. Resolves the parent item
-2. Optionally deletes existing `[ZP-Index]` notes (`deleteExisting: true`)
-3. Creates child note items via `new Zotero.Item('note')`
+The database is a rebuildable cache — Zotero is the source of truth — so there are no migrations: an index written by an incompatible version is rejected with instructions to delete and re-index.
+
+## Note Ingestion
+
+The `note create` command:
+1. Resolves the parent item by key
+2. Scans existing child notes for version numbering (e.g., `v1` → `v2`)
+3. Creates new child note items with versioned titles
 4. Applies tags (`Agent-Summary` + per-note extra tags)
 5. Saves via `item.saveTx()`
 
-Hyperlinks use `zotero://note/jump?page=N&target=LABEL&y=Y` — a custom URL scheme that Zotero's note editor handles by navigating the PDF reader to the specified page and scroll position.
+Previous versions are never deleted. The UI always shows the latest.
 
-## UI Widget
+## UI Toolbar
 
-The addon injects a floating toolbar into the reader via `DOMParser` (required for Zotero's XHTML window context). Buttons emit `ui-trigger-skill` events with short skill names (`ingest`, `explain`, `crop`). Button state is controlled by `_skillBusy` and long-poll connection status.
+The addon injects a toolbar into the PDF reader with **Catalogue** and **Notes** buttons. These appear when the current paper has `[ZP-Index]` child notes. Clicking shows the note content inline with clickable `zotero://note/jump` hyperlinks.

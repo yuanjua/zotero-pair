@@ -1,5 +1,8 @@
-name: Release XPI
+name: Release
 
+# Push a tag like v0.1.0 (it must match package.json's version) to publish:
+#   • dist/zotero-pair.xpi on the GitHub release — the installer and the addon's update.json point at it
+#   • the npm package, when an NPM_TOKEN secret is configured (`npx zotero-pair …` in the docs needs it)
 on:
   push:
     tags: ["v*"]
@@ -8,18 +11,46 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          registry-url: https://registry.npmjs.org
       - run: npm ci
-      - run: npm run build
-      - name: Upload XPI to release
+
+      - name: The tag must match the package version
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${v}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version ${v}"; exit 1
+          fi
+
+      - run: npm run typecheck
+      - run: npm run build:all
+      - run: node scripts/ci-install-vector.mjs
+        env:
+          CI: "true"
+      - run: npm test
+        env:
+          CI: "true"
+
+      - name: Publish the xpi
         uses: softprops/action-gh-release@v2
         with:
           files: dist/zotero-pair.xpi
           generate_release_notes: true
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN}" ]; then
+            echo "::warning::NPM_TOKEN is not set — skipping npm publish (npx zotero-pair will not work until the package is published)"
+          else
+            npm publish --access public
+          fi

@@ -1,51 +1,70 @@
 {
   "name": "zotero-pair",
   "version": "0.1.0",
-  "description": "Bring your own agent to Zotero — see what the user reads, explain content, and build structured knowledge notes. No API keys, no external apps.",
-  "type": "module",
-  "bin": {
-    "zotero-pair": "dist/client/cli.js"
-  },
-  "scripts": {
-    "build:client": "tsc -p client/tsconfig.json",
-    "build:addon": "node scripts/build-addon-ts.js",
-    "build": "npm run build:client && npm run build:addon",
-    "typecheck": "tsc -p tsconfig.addon.json --noEmit && tsc -p client/tsconfig.json --noEmit",
-    "dev": "tsc -p client/tsconfig.json --watch",
-    "start": "node dist/client/cli.js",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "install-addon": "node scripts/install-dev.js",
-    "docs:dev": "vitepress dev docs",
-    "docs:build": "vitepress build docs",
-    "docs:preview": "vitepress preview docs"
-  },
-  "engines": {
-    "node": ">=18"
-  },
+  "description": "Bring your own agent to Zotero — reader-aware CLI, notes and local semantic search. No API keys, no external apps.",
   "keywords": [
     "zotero",
     "agent-skill",
     "skills",
     "ai-agent",
-    "pdf-reader"
+    "pdf-reader",
+    "rag",
+    "semantic-search"
   ],
-  "files": [
-    "dist",
-    "SKILL.md",
-    "skills"
-  ],
+  "homepage": "https://yuanjua.github.io/zotero-pair",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/yuanjua/zotero-pair.git"
   },
-  "homepage": "https://yuanjua.github.io/zotero-pair",
+  "bugs": {
+    "url": "https://github.com/yuanjua/zotero-pair/issues"
+  },
   "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "bin": {
+    "zotero-pair": "dist/cli.js",
+    "zp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "skills"
+  ],
+  "exports": {
+    ".": "./dist/sdk/index.js",
+    "./rag": "./dist/rag/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "prepack": "npm run build",
+    "build:addon": "node scripts/build-addon.js",
+    "build:all": "npm run build && npm run build:addon",
+    "dev": "tsc --watch",
+    "install:addon": "node scripts/install-dev.js",
+    "install:addon:link": "node scripts/install-dev.js --link",
+    "dev:reload": "node scripts/dev-reload.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit && vitest run",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
+    "e2e:install-zotero": "node scripts/e2e/install-zotero.mjs",
+    "e2e": "node scripts/e2e/run.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "devDependencies": {
-    "@types/node": "^26.1.1",
-    "esbuild": "^0.28.1",
-    "typescript": "^7.0.2",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.8.0",
     "vitepress": "^1.6.4",
-    "vitest": "^4.1.10"
+    "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.2.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "better-sqlite3": "^11.7.0"
   }
 }

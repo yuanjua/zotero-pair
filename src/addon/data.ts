@@ -1,8 +1,38 @@
-import type { ZPContext, Params } from "./types.js";
+import type { ZPContext, Params, ReaderInternals } from "./types.js";
 import {
   fmtCreators, flattenOutline,
   buildWordsFromChars, buildLinesFromWords, buildSearchableText, findMatchRects,
+  parsePageList,
 } from "./helpers.js";
+
+function findItem(key: string): ZoteroItem | null {
+  for (const lib of Zotero.Libraries.getAll()) {
+    const item = Zotero.Items.getByLibraryAndKey(lib.libraryID, key);
+    if (item) return item as ZoteroItem;
+  }
+  return null;
+}
+
+function findCollection(key: string) {
+  for (const lib of Zotero.Libraries.getAll()) {
+    const col = Zotero.Collections.getByLibraryAndKey(lib.libraryID, key);
+    if (col) return col;
+  }
+  return null;
+}
+
+function getSelectedCol(): ZoteroCollection | null {
+  try {
+    const zp = Zotero.getActiveZoteroPane();
+    if (!zp) return null;
+    if (typeof zp.getSelectedCollections === "function") {
+      const cols = zp.getSelectedCollections();
+      return cols?.[0] || null;
+    }
+    if (typeof zp.getSelectedCollection === "function") return zp.getSelectedCollection() || null;
+    return null;
+  } catch (_) { return null; }
+}
 
 export async function captureSnapshot(self: ZPContext, params: Params): Promise<unknown> {
   const maxItems = parseInt(params.maxItems || "20");
@@ -12,7 +42,7 @@ export async function captureSnapshot(self: ZPContext, params: Params): Promise<
   try {
     const zp = Zotero.getActiveZoteroPane();
     if (zp) {
-      const sc = zp.getSelectedCollection();
+      const sc = getSelectedCol();
       if (sc) { collection = sc.name; collectionKey = sc.key; library = sc.library?.name || "My Library"; }
       else library = "My Library";
     }
@@ -25,7 +55,7 @@ export async function captureSnapshot(self: ZPContext, params: Params): Promise<
   let visibleItems: unknown[] = [];
   if (collectionKey) {
     try {
-      const sc = Zotero.getActiveZoteroPane()?.getSelectedCollection();
+      const sc = getSelectedCol();
       if (sc) {
         const rows = await Zotero.DB.queryAsync(
           "SELECT itemID FROM collectionItems JOIN items USING (itemID) JOIN itemTypes USING (itemTypeID) WHERE collectionID = ? AND typeName NOT IN ('attachment','note','annotation') ORDER BY dateAdded DESC LIMIT ?",
@@ -38,7 +68,7 @@ export async function captureSnapshot(self: ZPContext, params: Params): Promise<
       }
     } catch (_) {
       try {
-        const sc = Zotero.getActiveZoteroPane()?.getSelectedCollection();
+        const sc = getSelectedCol();
         if (sc) {
           const items = await sc.getChildItems();
           visibleItems = (items as ZoteroItem[]).filter((i) => i.isRegularItem()).slice(0, maxItems).map((i) => self._itemView(i));
@@ -50,7 +80,7 @@ export async function captureSnapshot(self: ZPContext, params: Params): Promise<
   const focusKey = (reader as Record<string, unknown>).active ? (reader as Record<string, unknown>).itemKey as string : (selectedItems[0] as Record<string, unknown>)?.key as string;
   if (focusKey) {
     try {
-      const item = Zotero.Items.getByLibraryAndKey(1, focusKey);
+      const item = findItem(focusKey);
       if (item) {
         annotations = await self._getAnnotations(item);
         fullTextExcerpt = await self._getFullText(item, fullTextChars);
@@ -61,7 +91,7 @@ export async function captureSnapshot(self: ZPContext, params: Params): Promise<
 }
 
 export async function getItemDetail(self: ZPContext, key: string): Promise<unknown> {
-  const item = Zotero.Items.getByLibraryAndKey(1, key);
+  const item = findItem(key);
   if (!item) throw new Error("Item not found: " + key);
   const view = self._itemView(item);
   const annotations = await self._getAnnotations(item);
@@ -95,8 +125,8 @@ export async function getContext(self: ZPContext, params: Params): Promise<unkno
   const ps = self._pageState();
   const pdfPages = ri.pv._pdfPages || {};
 
-  function extractPageText(pageIdx: number): string {
-    const page = pdfPages[pageIdx];
+  function extractPageText(pageIndex: number): string {
+    const page = pdfPages[pageIndex];
     if (!page?.chars?.length) return "";
     const chars = page.chars;
     let text = "";
@@ -191,6 +221,82 @@ export async function getScreenshot(self: ZPContext, params: Params): Promise<un
   return { active: true, itemKey: parent?.key || "", title: parent?.getField?.("title") || "Untitled", page: ps.pageIndex + 1, hasImage: !!dataUrl, cached: false, image: dataUrl };
 }
 
+async function renderPageToDataUrl(ri: ReaderInternals, pageNum: number, maxDim: number): Promise<string | null> {
+  try {
+    const pdfDoc = ri.pv._pdfDocument || ri.pv.pdfDocument;
+    if (pdfDoc) {
+      const page = await pdfDoc.getPage(pageNum);
+      const vp = page.getViewport({ scale: 1.0 });
+      const scale = Math.min(1, maxDim / Math.max(vp.width, vp.height));
+      const scaledVp = page.getViewport({ scale });
+      const iw = ri.iw;
+      const canvas = iw.document.createElement("canvas") as HTMLCanvasElement;
+      canvas.width = Math.round(scaledVp.width);
+      canvas.height = Math.round(scaledVp.height);
+      const ctx = canvas.getContext("2d")!;
+      await page.render({ canvasContext: ctx, viewport: scaledVp }).promise;
+      return canvas.toDataURL("image/png");
+    }
+  } catch (_) {}
+  try {
+    const innerFrame = ri.iw.document.querySelector("iframe") as HTMLIFrameElement | null;
+    const doc = innerFrame?.contentDocument || (innerFrame as unknown as { contentWindow?: { document?: Document } })?.contentWindow?.document || ri.iw.document;
+    const canvas = doc.querySelector('.page[data-page-number="' + pageNum + '"] canvas') as HTMLCanvasElement | null;
+    if (canvas && canvas.width > 10) {
+      const scale = Math.min(1, maxDim / Math.max(canvas.width, canvas.height));
+      if (scale < 1) {
+        const tmp = doc.createElement("canvas") as HTMLCanvasElement;
+        tmp.width = Math.round(canvas.width * scale);
+        tmp.height = Math.round(canvas.height * scale);
+        tmp.getContext("2d")!.drawImage(canvas, 0, 0, tmp.width, tmp.height);
+        return tmp.toDataURL("image/png");
+      }
+      return canvas.toDataURL("image/png");
+    }
+  } catch (_) {}
+  return null;
+}
+
+export async function capturePageOffscreen(self: ZPContext, params: Params): Promise<unknown> {
+  const ri = await self._readerInternals();
+  if (!ri) return { active: false };
+  const att = Zotero.Items.get(ri.reader.itemID) as ZoteroItem;
+  const parent = att?.parentItem || att;
+  const ps = self._pageState();
+  const maxDim = parseInt(params.maxDim || "1200");
+
+  if (params.pages) {
+    const pageNums = parsePageList(params.pages, ps.totalPages);
+    if (!pageNums.length) return { error: "No valid pages in list" };
+    const pagesOut: Array<{ page: number; hasImage: boolean; image: string | null }> = [];
+    for (const p of pageNums) {
+      const dataUrl = await renderPageToDataUrl(ri, p, maxDim);
+      pagesOut.push({ page: p, hasImage: !!dataUrl, image: dataUrl });
+    }
+    return {
+      active: true,
+      itemKey: parent?.key || "",
+      title: parent?.getField?.("title") || "Untitled",
+      totalPages: ps.totalPages,
+      pageCount: pagesOut.length,
+      pages: pagesOut,
+    };
+  }
+
+  const targetPage = parseInt(params.page || "0");
+  if (!targetPage || targetPage < 1) return { error: "page or pages required (1-indexed)" };
+  const dataUrl = await renderPageToDataUrl(ri, targetPage, maxDim);
+  return {
+    active: true,
+    itemKey: parent?.key || "",
+    title: parent?.getField?.("title") || "Untitled",
+    page: targetPage,
+    totalPages: ps.totalPages,
+    hasImage: !!dataUrl,
+    image: dataUrl,
+  };
+}
+
 export async function getOutline(self: ZPContext): Promise<unknown> {
   const ri = await self._readerInternals();
   if (!ri) return { active: false };
@@ -206,14 +312,18 @@ export async function getPageText(self: ZPContext, params: Params): Promise<unkn
   const att = Zotero.Items.get(ri.reader.itemID) as ZoteroItem;
   const parent = att?.parentItem || att;
   const ps = self._pageState();
-  const targetPage = params.page ? parseInt(params.page) - 1 : ps.pageIndex;
-  const pdfPage = ri.pv._pdfPages?.[targetPage];
-  if (!pdfPage) return { active: true, page: targetPage + 1, error: "Page not loaded" };
+  const targetPage = params.page ? parseInt(params.page) : ps.pageIndex + 1;
+  const pdfPages = ri.pv._pdfPages || {};
+  const rawKey = targetPage - 1; // 0-indexed internal key
+  const pageLabels: string[] | null = ri.pv._pageLabels || null;
+  const pageLabel = pageLabels?.[rawKey] || null;
+  const pdfPage = pdfPages[rawKey];
+  if (!pdfPage) return { active: true, page: targetPage, pageLabel, error: "Page not loaded" };
   const chars = pdfPage.chars || [];
   const words = buildWordsFromChars(chars as PdfChar[]);
   const lines = buildLinesFromWords(words);
   return {
-    active: true, itemKey: parent.key, page: targetPage + 1, totalPages: ps.totalPages,
+    active: true, itemKey: parent.key, page: targetPage, pageLabel, totalPages: ps.totalPages,
     viewBox: pdfPage.viewBox || [0, 0, 612, 792],
     charCount: chars.length, wordCount: words.length, lineCount: lines.length,
     text: lines.map((l) => l.text).join("\n"),
@@ -231,15 +341,16 @@ export async function getCitations(self: ZPContext, params: Params): Promise<unk
   const targetPage = params.page !== undefined ? parseInt(params.page) - 1 : null;
   const pdfPages = ri.pv._pdfPages || {};
   const citations: unknown[] = [];
-  const processPage = (pageIdx: number) => {
-    const page = pdfPages[pageIdx];
+  const cPageKeys = Object.keys(pdfPages).map(Number).sort((a, b) => a - b);
+  const processPage = (rawKey: number, logicalPage: number) => {
+    const page = pdfPages[rawKey];
     if (!page?.overlays) return;
     for (const k of Object.keys(page.overlays)) {
       const o = page.overlays[k];
       if (o.type !== "citation") continue;
       const wordText = (o.word || []).map((c: { c?: string }) => c.c || "").join("");
       citations.push({
-        page: pageIdx + 1, text: wordText, rect: o.position?.rects?.[0] || null, rects: o.position?.rects || [],
+        page: logicalPage, text: wordText, rect: o.position?.rects?.[0] || null, rects: o.position?.rects || [],
         references: (o.references || []).map((ref: { key?: string; title?: string; doi?: string; url?: string }) => {
           const out: Record<string, string> = { text: wordText };
           if (ref.key) out.zoteroKey = ref.key;
@@ -251,8 +362,11 @@ export async function getCitations(self: ZPContext, params: Params): Promise<unk
       });
     }
   };
-  if (targetPage !== null) processPage(targetPage);
-  else for (const k of Object.keys(pdfPages)) processPage(parseInt(k));
+  if (targetPage !== null) {
+    if (pdfPages[targetPage]) processPage(targetPage, targetPage + 1);
+  } else {
+    for (let i = 0; i < cPageKeys.length; i++) processPage(cPageKeys[i], cPageKeys[i] + 1);
+  }
   return { active: true, itemKey: parent.key, title: parent.getField("title") || "Untitled", totalPages: ps.totalPages, citationCount: citations.length, citations };
 }
 
@@ -282,15 +396,16 @@ export async function searchPdf(self: ZPContext, params: { query: string; maxRes
   const pdfPages = ri.pv._pdfPages || {};
   const allMatches: Array<{ page: number; text: string; context: string; rect: number[]; charIndex: number }> = [];
   const pageKeys = Object.keys(pdfPages).map(Number).sort((a, b) => a - b);
-  for (const pi of pageKeys) {
+  for (let idx = 0; idx < pageKeys.length; idx++) {
     if (allMatches.length >= maxResults) break;
-    const chars = pdfPages[pi]?.chars;
+    const rawKey = pageKeys[idx];
+    const chars = pdfPages[rawKey]?.chars;
     if (!chars?.length) continue;
     const { text, textToChar } = buildSearchableText(chars as Array<{ c: string; wordBreakAfter?: boolean }>);
     const matches = findMatchRects(chars as PdfChar[], textToChar, text, params.query, maxResults - allMatches.length);
-    for (const m of matches) { m.page = pi + 1; allMatches.push(m); }
+    for (const m of matches) { m.page = rawKey + 1; allMatches.push(m); }
   }
-  if (params.navigate !== false && allMatches.length > 0) {
+  if (params.navigate === true && allMatches.length > 0) {
     ri.reader.navigate({ pageIndex: allMatches[0].page - 1 });
     self._pushEvent("search-navigate", { query: params.query, page: allMatches[0].page, matchCount: allMatches.length });
   }
@@ -326,7 +441,7 @@ export async function getGraph(self: ZPContext, params: Params): Promise<unknown
   const key = params.key;
   let item: ZoteroItem | null = null;
   if (key) {
-    item = Zotero.Items.getByLibraryAndKey(1, key);
+    item = findItem(key);
   } else {
     const reader = self._activeReader();
     if (reader) { const att = Zotero.Items.get(reader.itemID) as ZoteroItem; item = att?.parentItem || att; }
@@ -355,8 +470,8 @@ export async function getGraph(self: ZPContext, params: Params): Promise<unknown
 export async function getCollectionDetail(self: ZPContext, params: Params): Promise<unknown> {
   let col: ZoteroCollection | null = null;
   const source = params.source || "";
-  if (params.key) col = Zotero.Collections.getByLibraryAndKey(1, params.key) || Zotero.Collections.get(params.key as unknown as number);
-  if (!col && source !== "reader") try { col = Zotero.getActiveZoteroPane()?.getSelectedCollection() || null; } catch (_) {}
+  if (params.key) col = findCollection(params.key) || Zotero.Collections.get(params.key as unknown as number);
+  if (!col && source !== "reader") try { col = getSelectedCol(); } catch (_) {}
   if (!col && source !== "sidebar") {
     const reader = self._activeReader();
     if (reader) { await reader._initPromise; const att = Zotero.Items.get(reader.itemID) as ZoteroItem; const parent = att?.parentItem || att; if (parent) { const cids = parent.getCollections(); if (cids?.length) col = Zotero.Collections.get(cids[0]); } }
@@ -372,14 +487,14 @@ export async function getCollectionDetail(self: ZPContext, params: Params): Prom
     const itemCols = item.getCollections().map((cid) => { const c = Zotero.Collections.get(cid); return c ? { key: c.key, name: c.name } : null; }).filter(Boolean);
     itemViews.push({ key: item.key, itemType: item.itemType, title: item.getField("title") || "Untitled", creators: fmtCreators(item.getCreators()), date: item.getField("date") || "", tags: item.getTags().map((t) => t.tag), hasIndex, collections: itemCols });
   }
-  return { collectionKey: col.key, collectionName: col.name, source: params.key ? "explicit" : (col === (Zotero.getActiveZoteroPane()?.getSelectedCollection?.() || null) ? "sidebar" : "reader"), itemCount: itemViews.length, items: itemViews };
+  return { collectionKey: col.key, collectionName: col.name, source: params.key ? "explicit" : (col === getSelectedCol() ? "sidebar" : "reader"), itemCount: itemViews.length, items: itemViews };
 }
 
 export async function ingestRead(self: ZPContext, params: Params): Promise<unknown> {
   const key = params.key;
   let att: ZoteroItem | null = null, parent: ZoteroItem | null = null;
   if (key) {
-    parent = Zotero.Items.getByLibraryAndKey(1, key);
+    parent = findItem(key);
     if (!parent) return { error: "Item not found: " + key };
     if (parent.isRegularItem()) {
       const pdfs = (Zotero.Items.get(parent.getAttachments()) as ZoteroItem[]).filter((a) => a.attachmentContentType === "application/pdf");
@@ -400,7 +515,8 @@ export async function ingestRead(self: ZPContext, params: Params): Promise<unkno
     const ri = reader ? await self._readerInternals() : null;
     const pv = ri?.pv;
     if (pv?._pdfPages) {
-      totalPages = Object.keys(pv._pdfPages).length;
+      const ps = self._pageState();
+      totalPages = ps.totalPages;
       if (pv._outline) outline = flattenOutline(pv._outline, 0);
     }
     if (!totalPages) {
@@ -409,7 +525,16 @@ export async function ingestRead(self: ZPContext, params: Params): Promise<unkno
     }
   }
   const existingNotes: unknown[] = [];
-  try { for (const nid of parent.getNotes()) { const n = Zotero.Items.get(nid) as ZoteroItem; if (!n) continue; const title = n.getNoteTitle() || ""; const tags = n.getTags().map((t) => t.tag); existingNotes.push({ key: n.key, title, tags, isAgentNote: tags.includes("Agent-Summary") }); } } catch (_) {}
+  try {
+    for (const nid of parent.getNotes()) {
+      const n = Zotero.Items.get(nid) as ZoteroItem;
+      if (!n) continue;
+      const title = n.getNoteTitle() || "";
+      const tags = n.getTags().map((t) => t.tag);
+      const vMatch = title.match(/ v(\d+)$/);
+      existingNotes.push({ key: n.key, title, tags, isAgentNote: tags.includes("Agent-Summary"), version: vMatch ? parseInt(vMatch[1]) : (title.startsWith("[ZP-Index]") ? 1 : undefined) });
+    }
+  } catch (_) {}
   const annotations = await self._getAnnotations(parent);
   return { meta, totalPages, outline, annotations, existingNotes };
 }
@@ -420,7 +545,7 @@ export async function ingestPages(self: ZPContext, params: Params): Promise<unkn
   const key = params.key;
   let att: ZoteroItem | null = null, parent: ZoteroItem | null = null;
   if (key) {
-    parent = Zotero.Items.getByLibraryAndKey(1, key);
+    parent = findItem(key);
     if (!parent) return { error: "Item not found: " + key };
     if (parent.isRegularItem()) {
       const pdfs = (Zotero.Items.get(parent.getAttachments()) as ZoteroItem[]).filter((a) => a.attachmentContentType === "application/pdf");
@@ -434,23 +559,67 @@ export async function ingestPages(self: ZPContext, params: Params): Promise<unkn
     parent = att?.parentItem || att;
   }
   if (!parent || !att) return { error: "No attachment found" };
-  const reader = self._activeReader();
-  const ri = reader ? await self._readerInternals() : null;
-  const pv = ri?.pv;
-  const pages: Array<{ page: number; text: string }> = [];
+
+  // Find the correct reader for this attachment (not necessarily the active one)
+  let pv: Record<string, unknown> | null = null;
+  for (const r of Zotero.Reader._readers) {
+    try {
+      if (r.itemID === att.id) {
+        await r._initPromise;
+        const iw = r._iframeWindow?.wrappedJSObject;
+        if (iw?._reader?._primaryView) { pv = iw._reader._primaryView; break; }
+      }
+    } catch (_) {}
+  }
+
+  const pages: Array<{ page: number; pageLabel?: string; text: string }> = [];
   let totalPages = 0;
+  const pageLabels: string[] | null = (pv as Record<string, unknown> | null)?._pageLabels as string[] | null || null;
   if (pv?._pdfPages) {
-    const pdfPages = pv._pdfPages;
+    const pdfPages = pv._pdfPages as Record<number, Record<string, unknown>>;
     const pageKeys = Object.keys(pdfPages).map(Number).sort((a, b) => a - b);
-    totalPages = pageKeys.length;
-    for (const pi of pageKeys) {
-      const pageNum = pi + 1;
-      if (pageNum < from || pageNum > to) continue;
-      const chars = pdfPages[pi]?.chars;
-      if (!chars?.length) { pages.push({ page: pageNum, text: "" }); continue; }
+    const ps = self._pageState();
+    totalPages = ps.totalPages;
+    // If reading from a non-active reader, get totalPages from that reader's state
+    if (key) {
+      for (const r of Zotero.Reader._readers) {
+        try {
+          if (r.itemID === att!.id) {
+            const iw = r._iframeWindow?.wrappedJSObject;
+            const st = iw?._reader?._state;
+            const pvStats = st?.primaryViewStats;
+            if (pvStats?.pagesCount) totalPages = pvStats.pagesCount;
+            break;
+          }
+        } catch (_) {}
+      }
+    }
+    for (let idx = 0; idx < pageKeys.length; idx++) {
+      const rawKey = pageKeys[idx];
+      const pdfPage = rawKey + 1; // 1-indexed PDF page matching navigate N
+      if (pdfPage < from || pdfPage > to) continue;
+      const label = pageLabels?.[rawKey] || undefined;
+      const chars = pdfPages[rawKey]?.chars;
+      if (!chars?.length) { pages.push({ page: pdfPage, pageLabel: label, text: "" }); continue; }
       let text = "";
       for (let ci = 0; ci < chars.length; ci++) { text += chars[ci].c; if (chars[ci].wordBreakAfter && ci < chars.length - 1) text += " "; }
-      pages.push({ page: pageNum, text: text.trim() });
+      const citationTexts: string[] = [];
+      const overlays = pdfPages[rawKey]?.overlays;
+      if (overlays) {
+        for (const ok of Object.keys(overlays)) {
+          const o = overlays[ok];
+          if (o.type === "citation") {
+            const wordText = (o.word || []).map((c: { c?: string }) => c.c || "").join("");
+            if (wordText) citationTexts.push(wordText);
+          }
+        }
+      }
+      pages.push({
+        page: pdfPage,
+        pageLabel: label,
+        text: text.trim(),
+        citations: citationTexts.length ? citationTexts : undefined,
+      });
     }
   }
   if (!pages.length && totalPages === 0) {
@@ -461,28 +630,53 @@ export async function ingestPages(self: ZPContext, params: Params): Promise<unkn
     }
   }
   const hasMore = to < totalPages;
-  return { itemKey: parent.key, from, to: Math.min(to, totalPages), totalPages, hasMore, pages };
+  // PDF.js only keeps pages near the viewport loaded — say so instead of silently returning fewer pages.
+  const got = new Set(pages.map((p) => p.page));
+  const notLoaded: number[] = [];
+  for (let p = from; p <= Math.min(to, totalPages); p++) if (!got.has(p)) notLoaded.push(p);
+  return {
+    itemKey: parent.key, from, to: Math.min(to, totalPages), totalPages, hasMore, pages,
+    notLoaded: notLoaded.length ? notLoaded : undefined,
+  };
 }
 
 export async function ingestWrite(self: ZPContext, body: Record<string, unknown>): Promise<unknown> {
   const parentKey = body.parentKey as string;
-  const parent = Zotero.Items.getByLibraryAndKey(1, parentKey);
+  const parent = findItem(parentKey);
   if (!parent) return { error: "Parent item not found: " + parentKey };
   const prefix = (body.prefix as string) || "[ZP-Index]";
   const tag = (body.tag as string) || "Agent-Summary";
-  if (body.deleteExisting) {
-    try { for (const nid of parent.getNotes()) { const n = Zotero.Items.get(nid) as ZoteroItem; if (n?.getNoteTitle?.()?.startsWith(prefix)) await n.eraseTx(); } } catch (_) {}
-  }
-  const created: Array<{ key: string; title: string }> = [];
+  const existingVersions: Record<string, number> = {};
+  try {
+    for (const nid of parent.getNotes()) {
+      const n = Zotero.Items.get(nid) as ZoteroItem;
+      if (!n) continue;
+      const title = n.getNoteTitle() || "";
+      if (!title.startsWith(prefix)) continue;
+      const vMatch = title.match(/v(\d+)$/);
+      const base = vMatch ? title.replace(/ v\d+$/, "") : title;
+      const ver = vMatch ? parseInt(vMatch[1]) : 1;
+      if (!existingVersions[base] || ver > existingVersions[base]) existingVersions[base] = ver;
+    }
+  } catch (_) {}
+  const created: Array<{ key: string; title: string; version: number }> = [];
   for (const noteSpec of body.notes as Array<{ html: string; extraTags?: string[] }>) {
+    const titleMatch = (noteSpec.html || "").match(/<h1[^>]*>([^<]+)<\/h1>/i);
+    const baseTitle = titleMatch ? titleMatch[1].trim() : prefix;
+    const nextVersion = (existingVersions[baseTitle] || 0) + 1;
+    const versionedHtml = noteSpec.html.replace(
+      /(<h1[^>]*>)([^<]+)(<\/h1>)/i,
+      `$1$2 v${nextVersion}$3`,
+    );
     const note = new Zotero.Item("note");
     note.libraryID = parent.libraryID;
     note.parentID = parent.id;
-    note.setNote(noteSpec.html);
+    note.setNote(versionedHtml);
     note.addTag(tag);
     if (noteSpec.extraTags) for (const t of noteSpec.extraTags) note.addTag(t);
     await note.saveTx();
-    created.push({ key: note.key, title: note.getNoteTitle() });
+    existingVersions[baseTitle] = nextVersion;
+    created.push({ key: note.key, title: note.getNoteTitle(), version: nextVersion });
   }
   self._pushEvent("ingest-write", { parentKey, prefix, count: created.length, noteKeys: created.map((c) => c.key) });
   return { ok: true, parentKey, prefix, tag, created };
@@ -524,4 +718,99 @@ export async function getFullText(item: ZoteroItem, maxChars: number): Promise<s
     const t = await IOUtils.readUTF8(cf.path);
     return t ? (t.length > maxChars ? t.substring(0, maxChars) + "\u2026" : t) : null;
   } catch (_) { return null; }
+}
+
+/** List all collections across all libraries (no GUI selection required). */
+export async function listCollections(_self: ZPContext): Promise<unknown> {
+  const collections: Array<Record<string, unknown>> = [];
+  for (const lib of Zotero.Libraries.getAll()) {
+    let cols: ZoteroCollection[] = [];
+    try {
+      cols = Zotero.Collections.getByLibrary(lib.libraryID, true) || [];
+    } catch (_) { continue; }
+    for (const col of cols) {
+      let itemCount = 0;
+      let indexedCount = 0;
+      try {
+        const items = (await col.getChildItems()) as ZoteroItem[];
+        const regular = items.filter((i) => i.isRegularItem());
+        itemCount = regular.length;
+        for (const it of regular) {
+          for (const nid of it.getNotes()) {
+            const n = Zotero.Items.get(nid) as ZoteroItem;
+            if (n && ((n.getNoteTitle() || "").startsWith("[ZP-Index]") || n.getTags().some((t) => t.tag === "Agent-Summary"))) {
+              indexedCount++;
+              break;
+            }
+          }
+        }
+      } catch (_) {}
+      collections.push({
+        key: col.key,
+        name: col.name,
+        libraryID: lib.libraryID,
+        libraryName: lib.name || "My Library",
+        parentKey: col.parentKey || null,
+        itemCount,
+        indexedCount,
+      });
+    }
+  }
+  return { count: collections.length, collections };
+}
+
+/** Search Zotero library metadata (title, creators, abstract, tags) without GUI or RAG. */
+export async function searchLibrary(_self: ZPContext, params: Params): Promise<unknown> {
+  const query = (params.query || "").trim().toLowerCase();
+  const tagFilter = (params.tag || "").trim().toLowerCase();
+  const authorFilter = (params.author || "").trim().toLowerCase();
+  const limit = Math.min(Math.max(parseInt(params.limit || "20") || 20, 1), 200);
+
+  const rows = await Zotero.DB.queryAsync(
+    "SELECT itemID FROM items JOIN itemTypes USING (itemTypeID) WHERE typeName NOT IN ('attachment','note','annotation') AND itemID NOT IN (SELECT itemID FROM deletedItems) ORDER BY dateModified DESC",
+  );
+  const allIds = rows.map((r) => r.itemID as number);
+  const loaded = await Zotero.Items.getAsync(allIds);
+
+  const matches: Array<Record<string, unknown>> = [];
+  for (const raw of loaded) {
+    if (!raw || !raw.isRegularItem()) continue;
+    const title = raw.getField("title") || "Untitled";
+    const creators = fmtCreators(raw.getCreators());
+    const date = raw.getField("date") || "";
+    const abstract = raw.getField("abstractNote") || "";
+    const tags = raw.getTags().map((t) => t.tag);
+
+    if (tagFilter && !tags.some((t) => t.toLowerCase().includes(tagFilter))) continue;
+    if (authorFilter && !creators.toLowerCase().includes(authorFilter)) continue;
+    if (query) {
+      const hay = `${title}\n${creators}\n${abstract}\n${tags.join(" ")}`.toLowerCase();
+      if (!hay.includes(query)) continue;
+    }
+
+    let hasIndex = false;
+    try {
+      for (const nid of raw.getNotes()) {
+        const n = Zotero.Items.get(nid) as ZoteroItem;
+        if (n && ((n.getNoteTitle() || "").startsWith("[ZP-Index]") || n.getTags().some((t) => t.tag === "Agent-Summary"))) {
+          hasIndex = true;
+          break;
+        }
+      }
+    } catch (_) {}
+
+    matches.push({
+      key: raw.key,
+      itemType: raw.itemType,
+      title,
+      creators,
+      date,
+      doi: raw.getField("DOI") || null,
+      tags,
+      hasIndex,
+    });
+    if (matches.length >= limit) break;
+  }
+
+  return { query: params.query || "", tag: params.tag || null, author: params.author || null, count: matches.length, items: matches };
 }

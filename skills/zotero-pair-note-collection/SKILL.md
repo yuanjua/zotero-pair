@@ -1,38 +1,90 @@
 ---
 name: zotero-pair-note-collection
-description: Batch ingest all papers in a Zotero collection into Catalogue + Semantic Index notes.
+description: Batch ingest all papers in a collection and generate both per-paper indexes and a cross-paper comparative literature matrix.
 metadata:
-  version: 0.9.0
+  version: 1.0.0
   prefix: "[ZP-Index]"
   tag: Agent-Summary
 ---
 
-# Zotero Pair · Collection Batch Ingestion
+# Zotero Pair · Collection Batch Ingestion & Comparative Matrix
 
-## Step 1 — Get collection
+Batch ingest all papers within a Zotero collection, building individual structured notes for each paper and synthesizing a unified **Cross-Paper Comparative Literature Matrix**.
 
-```bash
-npx zotero-pair collection
-```
+**Philosophy**: A collection of papers is more than a list. Synthesize the **technological lineage, benchmark trade-offs, and open research frontiers** across the entire collection.
 
-Lists items with `hasIndex` flag. Skip items where `hasIndex` is true (unless re-ingest requested).
+---
 
-If source is "reader" and paper belongs to multiple collections, ask the user which one. Use `--source sidebar` or `--key KEY` to be explicit.
+## Protocol
 
-## Step 2 — Ingest each paper
-
-For each un-indexed item, follow the full `skills/zotero-pair-note/SKILL.md` protocol:
-
-1. `npx zotero-pair ingest --key ITEM_KEY`
-2. Batch page reads with `ingest-pages`
-3. Build Catalogue + Semantic Index
-4. Write with `ingest-write`
-
-Use `npx zotero-pair notify --message "Processing N of M..."` between papers for progress.
-
-## Step 3 — Done
+### Step 1 — Inspect Collection Scope
 
 ```bash
-npx zotero-pair notify --message "Indexed N papers in COLLECTION"
-npx zotero-pair skill-done --skill zotero-pair-note-collection --message "Ingested N papers"
+# List collections (with item counts and indexed status):
+npx zotero-pair collection list
+
+# Items in a collection; --unindexed keeps only papers without [ZP-Index] notes.
+# With no key it uses the sidebar/reader collection.
+npx zotero-pair collection view COLLECTION_KEY --unindexed --json
 ```
+
+If multiple collections exist, verify the target collection key with the user.
+
+---
+
+### Step 2 — Ingest Individual Papers (SOP Execution)
+
+For each unindexed paper, execute the full protocol in `../zotero-pair-note/SKILL.md`:
+
+```bash
+# For each paper key K:
+npx zotero-pair paper ingest --key K --json
+# (Synthesize Catalogue + Semantic Index from the returned metadata + markdown;
+#  write them to /tmp/zp-cat-K.html and /tmp/zp-sem-K.html — Markdown or HTML both work)
+npx zotero-pair note complete --key K \
+  --catalogue-md /tmp/zp-cat-K.html --semantic-md /tmp/zp-sem-K.html \
+  --message "Indexed paper N of M: TITLE"
+```
+
+---
+
+### Step 3 — Synthesize Cross-Paper Literature Matrix
+
+After all individual papers have `[ZP-Index]` notes, extract their semantic summaries and construct a unified **Comparative Synthesis Document**:
+
+#### Structure of `[ZP-Collection] Literature Synthesis & Matrix`:
+
+1. **Executive Collection Summary**: The common research objective uniting these papers (e.g. *Self-Supervised Pretraining for Multi-Parametric Medical MRI*).
+2. **Technological Lineage & Method Taxonomy**:
+   - Classify the papers into paradigm clusters (e.g. *Masked Autoencoding, Contrastive Learning, Multi-Modal Distillation*).
+3. **Cross-Paper Benchmark Comparison Matrix**:
+   A structured markdown/HTML table comparing:
+   - **Paper & Year**
+   - **Core Innovation / Architectural Paradigm**
+   - **Pre-Training Corpus / Dataset Scale**
+   - **Primary Benchmark Metric** (e.g. *BraTS Dice, ImageNet Top-1*)
+   - **Key Limitation / Computational Trade-off**
+4. **Macro Evolution & Future Directions**:
+   - How methodologies evolved across the papers.
+   - Remaining collective bottlenecks and unaddressed clinical/computational challenges.
+
+---
+
+### Step 4 — Save Collection Synthesis Note & Finalize
+
+Write the synthesis to a Markdown/HTML file and attach it as a child note of the collection's primary benchmark paper, then signal completion:
+
+```bash
+npx zotero-pair note create --key PRIMARY_PAPER_KEY --body-file /tmp/zp-matrix.md \
+  --title "[ZP-Collection] Literature Synthesis & Matrix" --extra-tags ZP-Collection --index
+npx zotero-pair ui toast "All N papers indexed + Cross-Paper Matrix generated"
+npx zotero-pair ui done "Ingested N papers with literature matrix" --skill zotero-pair-note-collection
+```
+
+---
+
+## Strict Rules
+- **No shortcutting single-paper quality**: Every paper must have full Catalogue + Cornell/MIT Semantic Index.
+- **Quantitative matrix mandatory**: Cross-paper table must compare exact metrics and baseline deltas.
+- **Robust error handling**: If one paper's PDF fails or is a scanned document, log the error, toast warning, and proceed to the next paper without crashing the batch.
+- **No concurrent agents on overlapping paper sets**: Running multiple agents on the same collection simultaneously creates race conditions and duplicate notes. Process papers sequentially within one agent session.

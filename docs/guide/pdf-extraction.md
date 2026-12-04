@@ -95,24 +95,31 @@ Typical analysis of a 4-page conference paper:
 
 | Page | Images | Math Chars | Line Ops | Total Chars | Verdict |
 |------|--------|-----------|----------|-------------|---------|
-| 1 | 0 | 0 | 2 | ~5000 | Pure text — `context` suffices |
+| 1 | 0 | 0 | 2 | ~5000 | Pure text — `paper context` suffices |
 | 2 | 0 | 94 | 4 | ~4800 | Equations — text-extractable via CM fonts |
-| 3 | **1** | 38 | 2 | ~3300 | **Figure — requires `screenshot`** |
+| 3 | **1** | 38 | 2 | ~3300 | **Figure — requires `paper capture`** |
 | 4 | 0 | 168 | 170 | ~5900 | Tables — text extractable (line ops = borders) |
 
 Typical 10-page paper: 2-3 pages need vision, the rest are fully text-extractable.
 
-## API Access
+## CLI Access
 
 ```bash
 # Line-level text with bounding boxes
-npx zotero-pair pagetext --page 3 --detail lines
+npx zotero-pair paper page 3 --detail lines
 
 # Citation overlays
-npx zotero-pair citations --page 3
+npx zotero-pair paper citations --page 3
 
-# Viewport screenshot (for figure pages)
-npx zotero-pair screenshot --save /tmp/p3.png
+# Render page 3 off-screen (figure pages) — the reader's viewport never moves
+npx zotero-pair paper capture 3 --save /tmp/p3.png
+
+# What the reader is showing right now
+npx zotero-pair paper screenshot --save /tmp/view.png
 ```
 
-The `pagetext` response includes `rect: [x1, y1, x2, y2]` per line — these coordinates are used in `zotero://note/jump?page=3&y=Y` hyperlinks for sub-page precision navigation.
+`paper page --detail lines` returns `rect: [x1, y1, x2, y2]` per line — these coordinates are used in `zotero://note/jump?page=3&y=Y` hyperlinks for sub-page precision navigation.
+
+## Full-Text Search Without the Reader
+
+The extraction above needs Zotero running with the paper open. For [semantic search](/reference/rag) the CLI additionally extracts every page of every PDF **offline** (PyMuPDF, set up once with `zp rag setup`) and indexes it page by page, so results can cite an exact page. See [RAG Search](/reference/rag#what-gets-indexed) for how the two sources are combined.

@@ -55,6 +55,17 @@ Compressed knowledge decomposition using **Cornell Note-Taking + MIT Synthesis**
 
 Each `<h2>` section is ≤ 300 words. Exact metric values, dataset names, and equation numbers preserved. Every figure/table/citation reference is a clickable hyperlink.
 
+## How the Agent Writes Them
+
+The agent writes each note to a file (HTML or Markdown), checks them, then commits everything in one call:
+
+```bash
+npx zotero-pair note create --key ITEM_KEY --catalogue-md cat.md --semantic-md sem.md --dry-run   # validate only
+npx zotero-pair note complete --key ITEM_KEY --catalogue-md cat.md --semantic-md sem.md           # write + index + signal done
+```
+
+The dry run checks jump links, page bounds and LaTeX before anything is written. If Zotero isn't running, the write is queued under `~/.zpdb/pending-writes/` and `npx zotero-pair note sync` flushes it later.
+
 ## Where the Notes Live
 
 The notes are **Zotero child items** under the parent paper:
@@ -73,4 +84,4 @@ If a paper already has `[ZP-Index]` notes, the agent detects this and skips (unl
 
 **For human review**: Cornell structure makes re-reading fast. Scan the cue headings to find what you need; read the takeaway for the one-sentence summary; dive into What/How/Why for depth.
 
-**For RAG retrieval**: Each `<h2>` section is a self-contained chunk with a descriptive heading (the cue). Structured What/How/Why fields are less noisy than raw paper text and more granular than abstracts. See [Roadmap → RAG over Summaries](/project/roadmap#rag-over-structured-summaries).
+**For RAG retrieval**: Each `<h2>` section is a self-contained chunk with a descriptive heading (the cue). Structured What/How/Why fields are less noisy than raw paper text and more granular than abstracts. `note complete` indexes them for [semantic search](/reference/rag), alongside the paper's own page text, so an answer can cite either the synthesis or the exact page.

@@ -18,6 +18,8 @@ declare const IOUtils: {
 };
 
 declare namespace Zotero {
+  /** Published by init() so developers can inspect the live instance via the Debug Bridge (see docs/guide/development.md). */
+  let ZoteroPair: unknown;
   const version: string;
   function debug(msg: string): void;
   function logError(e: unknown): void;
@@ -56,6 +58,11 @@ declare namespace Zotero {
   namespace Collections {
     function get(id: number | string): ZoteroCollection | null;
     function getByLibraryAndKey(libraryID: number, key: string): ZoteroCollection | null;
+    function getByLibrary(libraryID: number, recursive?: boolean): ZoteroCollection[];
+  }
+
+  namespace Libraries {
+    function getAll(): Array<{ libraryID: number; name: string }>;
   }
 
   namespace Annotations {
@@ -143,6 +150,7 @@ type EndpointResponse = [number, string, string] | void;
 interface ZoteroTab {
   id: string;
   type: string;
+  title?: string;
 }
 
 interface ZoteroTabs {
@@ -167,7 +175,7 @@ interface ZoteroWindow extends Window {
 interface ZoteroReader {
   itemID: number;
   _initPromise: Promise<void>;
-  _iframeWindow?: { wrappedJSObject?: ReaderIframeWindow };
+  _iframeWindow?: ReaderIframeWindow & { wrappedJSObject?: ReaderIframeWindow };
   _internalReader?: InternalReader;
   navigate(location: NavigateLocation): void;
   getSelectedText?(): string;
@@ -191,6 +199,8 @@ interface ReaderState {
 
 interface PrimaryView {
   _pdfPages?: Record<number, PdfPage>;
+  _pdfDocument?: PdfDocument;
+  pdfDocument?: PdfDocument;
   _outline?: OutlineItem[];
   _annotations?: InternalAnnotation[];
   _findController?: FindController;
@@ -198,6 +208,15 @@ interface PrimaryView {
   _selectionRanges?: Array<{ text?: string }>;
   pdfViewer?: PdfViewer;
   _pdfViewer?: PdfViewer;
+}
+
+interface PdfDocument {
+  getPage(pageNumber: number): Promise<PdfDocPage>;
+}
+
+interface PdfDocPage {
+  getViewport(options: { scale: number }): { width: number; height: number };
+  render(options: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<void> };
 }
 
 interface PdfPage {
@@ -256,6 +275,9 @@ interface ZoteroCollection {
   id: number;
   key: string;
   name: string;
+  parentID?: number | null;
+  parentKey?: string | null;
+  libraryID?: number;
   library?: { name?: string };
   getChildItems(): ZoteroItem[] | Promise<ZoteroItem[]>;
 }

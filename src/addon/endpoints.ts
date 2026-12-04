@@ -7,10 +7,12 @@ const ENDPOINT_PATHS = [
   "/zotero-pair/screenshot", "/zotero-pair/outline", "/zotero-pair/pagetext",
   "/zotero-pair/citations", "/zotero-pair/annotations-map", "/zotero-pair/viewport",
   "/zotero-pair/graph", "/zotero-pair/navigate", "/zotero-pair/annotate",
-  "/zotero-pair/search", "/zotero-pair/notify", "/zotero-pair/exec",
+  "/zotero-pair/search", "/zotero-pair/notify",
   "/zotero-pair/ingest", "/zotero-pair/ingest-pages", "/zotero-pair/ingest-write",
   "/zotero-pair/skill-done", "/zotero-pair/jump", "/zotero-pair/collection",
-  "/zotero-pair/config",
+  "/zotero-pair/collections", "/zotero-pair/library-search",
+  "/zotero-pair/open-tab", "/zotero-pair/read-note",
+  "/zotero-pair/capture-page", "/zotero-pair/pdf-path",
 ] as const;
 
 export function registerEndpoints(self: ZPContext): void {
@@ -39,38 +41,15 @@ export function registerEndpoints(self: ZPContext): void {
     return this._json(await this._getContext(parseParams(req)));
   });
 
+  // Events endpoint — returns buffered events newer than ?since= (epoch ms). It is a snapshot,
+  // not a long-poll: clients such as `zp watch` poll it on an interval.
   self._ep("/zotero-pair/events", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
     const params = parseParams(req);
     const since = params.since ? parseInt(params.since) : 0;
-    const timeout = parseInt(params.timeout || "30000");
-    this._lastAgentPollTime = Date.now();
-
     const events = since
       ? this._eventBuffer.filter((e) => new Date(e.timestamp).getTime() > since)
       : this._eventBuffer.slice(-20);
-
-    if (events.length > 0) return this._json({ events, bufferSize: this._eventBuffer.length });
-
-    return new Promise<EndpointResponse>((resolve) => {
-      const timer = Components.classes["@mozilla.org/timer;1"]
-        .createInstance(Components.interfaces.nsITimer) as NsITimer;
-      const waiter = { resolve: null as (() => void) | null, timer };
-      waiter.resolve = () => {
-        timer.cancel();
-        const idx = this._longPollWaiters.indexOf(waiter);
-        if (idx >= 0) this._longPollWaiters.splice(idx, 1);
-        const fresh = since
-          ? this._eventBuffer.filter((e) => new Date(e.timestamp).getTime() > since)
-          : this._eventBuffer.slice(-5);
-        resolve(this._json({ events: fresh, bufferSize: this._eventBuffer.length }));
-      };
-      this._longPollWaiters.push(waiter);
-      timer.initWithCallback(
-        { notify() { waiter.resolve?.(); } },
-        timeout,
-        Components.interfaces.nsITimer.TYPE_ONE_SHOT,
-      );
-    });
+    return this._json({ events, bufferSize: this._eventBuffer.length });
   });
 
   self._ep("/zotero-pair/screenshot", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
@@ -120,10 +99,14 @@ export function registerEndpoints(self: ZPContext): void {
     const att = Zotero.Items.get(reader.itemID) as ZoteroItem;
     if (!att) return [400, "application/json", JSON.stringify({ error: "No attachment" })];
     const pageIndex = body.page ? parseInt(body.page) - 1 : this._pageState().pageIndex;
+    const annoKey = Zotero.DataObjectUtilities?.generateKey?.() || Zotero.Utilities?.generateObjectKey?.() || ("ZP" + Date.now().toString(36).toUpperCase());
+    const sortIndex = String(pageIndex).padStart(5, "0") + "|000000|00000";
     const anno = {
+      key: annoKey,
       type: body.type || "highlight",
       color: body.color || "#ffff00",
       pageLabel: String(pageIndex + 1),
+      sortIndex,
       position: {
         pageIndex,
         rects: body.rects || [[100, 700, 300, 720]],
@@ -155,16 +138,75 @@ export function registerEndpoints(self: ZPContext): void {
     return this._json(this._showNotification(body));
   });
 
-  self._ep("/zotero-pair/exec", ["POST"], async function (this: ZPContext, req: EndpointRequest) {
+  self._ep("/zotero-pair/open-tab", ["POST"], async function (this: ZPContext, req: EndpointRequest) {
     const body = typeof req.data === "string" ? JSON.parse(req.data) : req.data;
-    if (!body.code) return [400, "application/json", JSON.stringify({ error: "code required" })];
-    try {
-      const fn = new Function("Zotero", "ZoteroPair", body.code);
-      const result = await fn(Zotero, this);
-      return this._json({ ok: true, result: result !== undefined ? String(result).substring(0, 5000) : null });
-    } catch (e: unknown) {
-      return [500, "application/json", JSON.stringify({ error: String(e), stack: (e as Error).stack })];
+    const win = Zotero.getMainWindow();
+    if (!win?.Zotero_Tabs) return [400, "application/json", JSON.stringify({ error: "No tabs available" })];
+    const readerTabs = win.Zotero_Tabs._tabs.filter((t: ZoteroTab) =>
+      t.type === "reader" || t.type === "reader-unloaded",
+    );
+    let target: ZoteroTab | null = null;
+    if (body.index !== undefined) {
+      const idx = parseInt(body.index);
+      if (idx >= 0 && idx < readerTabs.length) target = readerTabs[idx];
+    } else if (body.tabId) {
+      target = readerTabs.find((t: ZoteroTab) => t.id === body.tabId) || null;
     }
+    if (!target) return [400, "application/json", JSON.stringify({ error: "Tab not found. Use index (0-based) or tabId." })];
+    win.Zotero_Tabs.select(target.id);
+    this._pushEvent("tab-switch", { tabId: target.id, title: target.title || "" });
+    return this._json({ ok: true, tabId: target.id, title: target.title || "" });
+  });
+
+  self._ep("/zotero-pair/read-note", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
+    const params = parseParams(req);
+    const key = params.key;
+    let parent: ZoteroItem | null = null;
+    if (key) {
+      for (const lib of Zotero.Libraries.getAll()) {
+        const item = Zotero.Items.getByLibraryAndKey(lib.libraryID, key);
+        if (item) { parent = item as ZoteroItem; break; }
+      }
+    } else {
+      const reader = this._activeReader();
+      if (reader) {
+        await reader._initPromise;
+        const att = Zotero.Items.get(reader.itemID) as ZoteroItem;
+        parent = att?.parentItem || att;
+      }
+    }
+    if (!parent) return [400, "application/json", JSON.stringify({ error: "No item found" })];
+    const prefix = params.prefix || "[ZP-Index]";
+    const allNotes: Array<Record<string, unknown>> = [];
+    try {
+      for (const nid of parent.getNotes()) {
+        const n = Zotero.Items.get(nid) as ZoteroItem;
+        if (!n) continue;
+        const title = n.getNoteTitle() || "";
+        if (!title.startsWith(prefix)) continue;
+        const html = n.getNote() || "";
+        const text = html.replace(/<[^>]+>/g, "");
+        const vMatch = title.match(/ v(\d+)$/);
+        const version = vMatch ? parseInt(vMatch[1]) : 1;
+        const baseTitle = vMatch ? title.replace(/ v\d+$/, "") : title;
+        const tags = n.getTags().map((t) => t.tag);
+        allNotes.push({ key: n.key, title, baseTitle, version, html, text, charCount: text.length, dateModified: n.dateModified, tags });
+      }
+    } catch (_) {}
+    const latestMap: Record<string, Record<string, unknown>> = {};
+    for (const n of allNotes) {
+      const bt = n.baseTitle as string;
+      if (!latestMap[bt] || (n.version as number) > (latestMap[bt].version as number)) latestMap[bt] = n;
+    }
+    const showAll = params.all === "true";
+    const notes = showAll ? allNotes : Object.values(latestMap);
+    notes.sort((a, b) => (a.title as string).localeCompare(b.title as string));
+    const totalVersions = allNotes.length;
+    return this._json({ itemKey: parent.key, title: parent.getField("title") || "Untitled", prefix, totalVersions, notes });
+  });
+
+  self._ep("/zotero-pair/capture-page", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
+    return this._json(await this._capturePageOffscreen(parseParams(req)));
   });
 
   self._ep("/zotero-pair/ingest", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
@@ -178,8 +220,7 @@ export function registerEndpoints(self: ZPContext): void {
   self._ep("/zotero-pair/skill-done", ["POST"], async function (this: ZPContext, req: EndpointRequest) {
     const body = typeof req.data === "string" ? JSON.parse(req.data) : req.data;
     this.skillDone(body.message || "Done");
-    this._pushEvent("skill-done", { skill: body.skill || "", message: body.message || "" });
-    return this._json({ ok: true });
+    return this._json({ ok: true, message: body.message || "Done" });
   });
 
   self._ep("/zotero-pair/jump", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
@@ -203,29 +244,46 @@ export function registerEndpoints(self: ZPContext): void {
     return this._json(await this._getCollectionDetail(parseParams(req)));
   });
 
-  // GET/POST config (button customization)
-  self._ep("/zotero-pair/config", ["GET", "POST"], async function (this: ZPContext, req: EndpointRequest) {
-    if (req.method === "POST") {
-      const body = typeof req.data === "string" ? JSON.parse(req.data) : req.data;
-      if (body.buttons && Array.isArray(body.buttons)) {
-        this._config.buttons = body.buttons.map((b: Record<string, unknown>) => ({
-          id: String(b.id || ""), label: String(b.label || ""),
-          skill: String(b.skill || ""), prompt: String(b.prompt || ""),
-          showWhen: b.showWhen ? String(b.showWhen) : undefined,
-          children: Array.isArray(b.children) ? b.children.map((c: Record<string, unknown>) => ({
-            id: String(c.id || ""), label: String(c.label || ""),
-            skill: String(c.skill || ""), prompt: String(c.prompt || ""),
-          })) : undefined,
-        }));
-        this._saveConfig();
-        try {
-          const el = Zotero.getMainWindow()?.document?.getElementById("zp-skill-container");
-          if (el) el.remove();
-        } catch (_) {}
+  self._ep("/zotero-pair/collections", ["GET"], async function (this: ZPContext) {
+    return this._json(await this._listCollections());
+  });
+
+  self._ep("/zotero-pair/library-search", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
+    return this._json(await this._searchLibrary(parseParams(req)));
+  });
+
+  self._ep("/zotero-pair/pdf-path", ["GET"], async function (this: ZPContext, req: EndpointRequest) {
+    const params = parseParams(req);
+    const key = params.key;
+    let parent: ZoteroItem | null = null;
+    if (key) {
+      for (const lib of Zotero.Libraries.getAll()) {
+        const item = Zotero.Items.getByLibraryAndKey(lib.libraryID, key);
+        if (item) { parent = item as ZoteroItem; break; }
       }
-      return this._json({ ok: true, buttons: this._config.buttons });
+    } else {
+      const reader = this._activeReader();
+      if (reader) {
+        await reader._initPromise;
+        const att = Zotero.Items.get(reader.itemID) as ZoteroItem;
+        parent = att?.parentItem || att;
+      }
     }
-    return this._json({ buttons: this._config.buttons });
+    if (!parent) return [400, "application/json", JSON.stringify({ error: "No item found" })];
+    let att: ZoteroItem | null = null;
+    if (parent.isRegularItem()) {
+      const pdfs = (Zotero.Items.get(parent.getAttachments()) as ZoteroItem[]).filter((a) => a.attachmentContentType === "application/pdf");
+      att = pdfs[0] || null;
+    } else if (parent.isAttachment()) { att = parent; parent = att.parentItem || att; }
+    if (!att) return this._json({ error: "No PDF attachment found", itemKey: parent.key });
+    let path: string | null = null;
+    try { path = await att.getFilePathAsync(); } catch (_) {}
+    if (!path) try { path = att.getFilePath(); } catch (_) {}
+    return this._json({
+      itemKey: parent.key, title: parent.getField("title") || "Untitled",
+      attachmentKey: att.key, path: path || null,
+      contentType: att.attachmentContentType || null,
+    });
   });
 
   self._ep("/zotero-pair/ingest-write", ["POST"], async function (this: ZPContext, req: EndpointRequest) {

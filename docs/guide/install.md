@@ -2,119 +2,199 @@
 
 ## Prerequisites
 
-| Requirement | Version | Why |
-|-------------|---------|-----|
-| Zotero | 7.0+ | The addon uses `Zotero.Server.Endpoints`, bootstrapped extension format, and PDF.js reader internals only available in 7+ |
-| Node.js | 18+ | The CLI uses native `fetch()` (Node 18+) |
-| An AI agent | Any | Cursor, Claude Code, agy, Codex, Copilot, or anything that can read files and run shell commands |
+| Requirement | Version | Notes |
+|-------------|---------|-------|
+| **Zotero** | 7.0+ (including 9/10 beta) | Must be running during use |
+| **Node.js** | 18+ | For the CLI (`npx zotero-pair`) |
+| **An AI agent** | Any | Cursor, Claude Code, Codex, OpenCode, or anything with shell access |
+| **Python** | 3.9+ *(optional)* | Only for offline full-text extraction used by search; `rag setup` puts it in a private environment |
 
-## Step 1 — Install the Zotero Addon
+## One-line installer
 
-### Option A: Download the release (recommended)
+Installs everything below in one go — the addon, [RAG search](/reference/rag) (sqlite-vector, PDF extractor, embedding model, with a self-test), and the agent skills. Safe to re-run: it updates the addon when a newer one is released and skips what is already in place.
 
-1. Go to [Releases](https://github.com/yuanjua/zotero-pair/releases)
-2. Download `zotero-pair.xpi` from the latest release
-3. In Zotero: **Tools → Plugins → gear ⚙️ → Install Add-on From File...**
-4. Select the downloaded `.xpi`
-5. Restart Zotero when prompted
+::: code-group
 
-### Option B: Build from source
-
-```bash
-git clone https://github.com/yuanjua/zotero-pair.git
-cd zotero-pair
-npm install
-npm run build
+```bash [macOS / Linux]
+curl -fsSL https://raw.githubusercontent.com/yuanjua/zotero-pair/main/scripts/install.sh | bash
 ```
 
-Then install `dist/zotero-pair.xpi` via **Tools → Plugins** as above.
+```powershell [Windows (PowerShell)]
+irm https://raw.githubusercontent.com/yuanjua/zotero-pair/main/scripts/install.ps1 | iex
+```
 
-After restart, the addon registers HTTP endpoints on Zotero's built-in server (`localhost:23119`). A floating toolbar widget appears in the PDF reader.
+:::
+
+Then restart Zotero, open a PDF, and run `npx zotero-pair doctor` — it checks every component and tells you how to fix anything missing.
+
+::: details Installer options (environment variables)
+
+| Variable | Effect |
+|---|---|
+| `ZP_SKIP_RAG=1` | Skip RAG search (the addon and CLI work without it; add it later with `npx zotero-pair rag setup`) |
+| `ZP_NO_PYTHON=1` | RAG without the Python environment (full-text indexing then sees only pages near the viewport) |
+| `ZP_MODEL=<id>` | Embedding model (default `hotchpotch/bekko-embedding-v1-a8m`, 124 MB, 100+ languages) — see [Embedding models](/reference/rag#embedding-models) |
+| `ZP_SKIP_SKILLS=1` | Skip the agent skills |
+| `ZP_PROFILE_DIR=<path>` | Zotero profile directory (default: auto-detected) |
+| `ZP_XPI_URL=<url>` | Addon URL (default: latest GitHub release; `file://` works) |
+| `ZP_CLI=<command>` | Command that runs the CLI (default `npx --yes zotero-pair`) |
+| `ZP_VECTOR_URL=<url>` | Mirror for the sqlite-vector download |
+| `HF_ENDPOINT=<url>` | Hugging Face mirror for the model download, e.g. `https://hf-mirror.com` |
+| `ZPDB_DIR=<path>` | Where Zotero Pair keeps its data (default `~/.zpdb`) |
+
+```bash
+# Example: behind a network that cannot reach huggingface.co
+HF_ENDPOINT=https://hf-mirror.com \
+  curl -fsSL https://raw.githubusercontent.com/yuanjua/zotero-pair/main/scripts/install.sh | bash
+```
+
+:::
+
+Prefer to do it step by step? Follow the steps below.
+
+## Step 1 — Install the Zotero Pair Addon (manual)
+
+### Download the release
+
+1. Go to [Releases](https://github.com/yuanjua/zotero-pair/releases)
+2. Download **`zotero-pair.xpi`** from the latest release
+3. In Zotero: **Tools → Plugins → ⚙ gear icon → Install Plugin From File…**
+4. Select the downloaded `.xpi` file
+5. Click **Install** → **Restart Zotero**
+
+After restart, the addon registers HTTP endpoints on `localhost:23119`. When you open a PDF, you'll see a small toolbar in the reader.
+
+### Verify the addon works
+
+```bash
+npx zotero-pair ping
+```
+
+Expected:
+```
+Connected: yes, plugin zotero-pair v0.1.0, Zotero 7.x.x
+```
+
+::: tip No API keys needed
+The addon communicates via HTTP on `localhost:23119` — the same port Zotero's browser connector uses. No tokens, no configuration, no external services.
+:::
+
+::: warning Connection refused?
+Make sure Zotero is running and a PDF is open. See [Troubleshooting](/reference/troubleshooting) for more.
+:::
 
 ## Step 2 — Add Skills to Your Agent
 
-### Using `npx skills` (recommended)
-
-The [`skills`](https://github.com/vercel-labs/skills) CLI installs skill files to 75+ supported agents — Cursor, Claude Code, Codex, Copilot, agy, OpenCode, and more.
+Skills teach your AI agent how to use Zotero Pair. Install them with one command:
 
 ```bash
-# Install all Zotero Pair skills to your agents
 npx skills add yuanjua/zotero-pair
+```
 
-# Install to a specific agent
+This installs skill files for 75+ supported agents — Cursor, Claude Code, Codex, OpenCode, Copilot, agy, and more.
+
+### Install for a specific agent
+
+```bash
 npx skills add yuanjua/zotero-pair -a cursor
+npx skills add yuanjua/zotero-pair -a claude-code
+npx skills add yuanjua/zotero-pair -a codex
+```
 
-# Install a specific skill only
+### Install a single skill
+
+```bash
 npx skills add yuanjua/zotero-pair --skill zotero-pair-note
 ```
 
-This symlinks the skill files into your agent's skill directory. The agent automatically discovers and can use them.
+### Available skills
 
-### Manual installation
+| Skill | What it does |
+|-------|-------------|
+| **`zotero-pair`** | Interactive reading assistant — explain content, search, navigate, annotate |
+| **`zotero-pair-note`** | Deep paper ingest → Catalogue + Cornell Semantic Index with hyperlinks |
+| **`zotero-pair-note-collection`** | Batch ingest entire collection + cross-paper literature matrix |
+| **`zotero-pair-rag`** | Search across indexed papers — semantic, keyword, and hybrid queries |
+| **`setup-rag`** | Set up RAG search — runs `rag setup`, helps pick an embedding model for your languages, verifies it |
 
-Clone the repo and reference the skill files directly:
+## Step 3 — Use It
+
+Open a PDF in Zotero, then tell your agent:
+
+> "Index this paper" → agent runs `/zotero-pair-note`
+
+> "What's on this page?" → agent runs `/zotero-pair`
+
+> "Index all papers in this collection" → agent runs `/zotero-pair-note-collection`
+
+### Quick CLI test
 
 ```bash
-git clone https://github.com/yuanjua/zotero-pair.git
-```
-
-Then tell your agent to read a skill file:
-- **Cursor**: "Read `path/to/zotero-pair/skills/zotero-pair/SKILL.md`"
-- **Claude Code**: "Use the skill at `skills/zotero-pair/SKILL.md`"
-- **agy**: `agy -p "Read skills/zotero-pair-note/SKILL.md and index this paper"`
-
-## Step 3 — Verify
-
-```bash
+# What paper is open?
 npx zotero-pair status
+
+# Full paper metadata + content (best for ingestion)
+npx zotero-pair paper ingest --key ITEM_KEY --json
+
+# Paper metadata and structure only
+npx zotero-pair paper view
 ```
 
-Expected output:
-```json
-{
-  "plugin": "zotero-pair",
-  "version": "0.4.0",
-  "connected": true,
-  "endpoints": ["/zotero-pair/status", "/zotero-pair/reader", "..."]
-}
-```
+---
 
-If you get `connection refused`: Zotero isn't running or the addon didn't load. See [Troubleshooting](/reference/troubleshooting).
+## RAG Semantic Search
 
-## Available Skills
-
-After installation, these skills are available in your agent:
-
-| Skill | Command | Description |
-|-------|---------|-------------|
-| `zotero-pair` | `/zotero-pair` | Interactive reading assistant — explain, search, navigate |
-| `zotero-pair-note` | `/zotero-pair-note` | Single paper → Catalogue + Semantic Index notes |
-| `zotero-pair-note-collection` | `/zotero-pair-note-collection` | Batch ingest entire collection |
-| `zotero-pair-connect` | `/zotero-pair-connect` | Background pairing with widget buttons |
-
-## Development Mode
-
-::: details For contributors modifying the addon source
-
-Create a proxy file so Zotero loads directly from your source directory:
+Local semantic + keyword search across your indexed papers — notes **and** full PDF text, with exact page numbers.
 
 ```bash
-# macOS
-echo "/path/to/zotero-pair/addon" > \
-  ~/Library/Application\ Support/Zotero/Profiles/*.default/extensions/zotero-pair@zotero-pair.dev
-
-# Linux
-echo "/path/to/zotero-pair/addon" > \
-  ~/.zotero/zotero/*.default/extensions/zotero-pair@zotero-pair.dev
+npx zotero-pair rag setup        # one command: extension, PDF extractor, embedding model, self-test
+npx zotero-pair rag index        # index the open paper
+npx zotero-pair rag search "attention mechanism architecture"
 ```
 
-Restart Zotero. Hot-reload via **Tools → Developer → Run JavaScript**:
+Or tell your agent *"Set up RAG search"* — it runs the same command through the `setup-rag` skill.
 
-```js
-const old = { id: ZoteroPair.id, version: ZoteroPair.version, rootURI: ZoteroPair.rootURI };
-ZoteroPair.shutdown(); delete ZoteroPair;
-Services.scriptloader.loadSubScript(old.rootURI + 'zotero-pair.js?' + Date.now());
-ZoteroPair.init(old);
-```
+`rag setup` is idempotent and takes ~40 s on a fresh machine. Models, languages, configuration, mirrors/proxies and troubleshooting: **[RAG Search reference](/reference/rag)**.
+
+---
+
+## Compatibility
+
+| Zotero Version | Status |
+|----------------|--------|
+| 7.0.x – 7.1.x | ✅ Fully supported |
+| 9.0 beta | ✅ Supported |
+| 10.0 beta | ✅ Supported |
+| 6.x and below | ❌ Not supported |
+
+| OS | CLI | RAG |
+|----|-----|-----|
+| macOS (Apple Silicon) | ✅ | ✅ |
+| macOS (Intel) | ✅ | ✅ |
+| Linux x86_64 | ✅ | ✅ |
+| Linux ARM64 | ✅ | ✅ |
+| Windows x86_64 | ✅ | ✅ |
+
+---
+
+## For Developers
+
+::: details Debug Bridge (development only)
+
+The [Debug Bridge](https://github.com/retorquere/zotero-better-bibtex/releases/tag/debug-bridge) addon (from the Better BibTeX project) is an **optional** developer tool that enables:
+
+- **Arbitrary JavaScript execution** in Zotero's runtime
+- **Hot-reload** of the addon without restarting Zotero
+- **One-command reinstall of a fresh build** into a running Zotero (`npm run dev:reload`)
+
+**Why it should NOT be used in production:**
+1. It allows **arbitrary code execution** — any process on localhost can run JS in Zotero's privileged context
+2. It's authenticated only by a plain-text bearer token stored in Zotero preferences
+3. It can read/write your entire Zotero library, filesystem, and execute system commands via Zotero's privileged APIs
+4. It's a security risk on shared machines or when untrusted software runs locally
+
+**Users don't need Debug Bridge.** The Zotero Pair addon registers its own HTTP endpoints (`/zotero-pair/*`) that expose only the specific, safe operations agents need. No arbitrary code execution, no filesystem access.
+
+Contributors: download, token, usage and troubleshooting are in the [Development Guide → Debug Bridge](/guide/development#debug-bridge).
 
 :::

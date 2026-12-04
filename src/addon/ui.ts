@@ -86,7 +86,7 @@ export function executeJump(self: ZPContext, jump: JumpParams): void {
   );
   if (readerTab) win.Zotero_Tabs.select(readerTab.id);
 
-  const pageIndex = jump.page - 1;
+  const pageIndex = resolvePageIndex(reader, jump.page);
   if (jump.y) {
     const x = parseFloat(jump.x) || 0;
     const y = parseFloat(jump.y);
@@ -94,26 +94,125 @@ export function executeJump(self: ZPContext, jump: JumpParams): void {
     const h = parseFloat(jump.h) || 20;
     try {
       reader.navigate({ position: { pageIndex, rects: [[x, y, x + w, y + h]] } });
+      win.setTimeout(function () { applyVisualPulse(reader!, pageIndex, [x, y, x + w, y + h]); }, 250);
       return;
     } catch (_) {}
   }
   reader.navigate({ pageIndex });
   if (jump.target) {
     win.setTimeout(function () { findAndScrollToText(self, reader!, pageIndex, jump.target); }, 300);
+  } else {
+    win.setTimeout(function () { applyVisualPulse(reader!, pageIndex); }, 250);
   }
+}
+
+function applyVisualPulse(reader: ZoteroReader, pageIndex: number, rect?: number[]): void {
+  try {
+    const iw = reader._iframeWindow?.wrappedJSObject;
+    if (!iw) return;
+    const innerFrame = iw.document.querySelector("iframe") as HTMLIFrameElement | null;
+    const innerDoc = innerFrame?.contentDocument
+      || (innerFrame as unknown as { contentWindow?: { document?: Document } })?.contentWindow?.document
+      || iw.document;
+    if (!innerDoc) return;
+
+    for (const old of innerDoc.querySelectorAll(".zp-jump-pulse")) {
+      old.remove();
+    }
+
+    const pageNum = pageIndex + 1;
+    const pageEl = innerDoc.querySelector('.page[data-page-number="' + pageNum + '"]') as HTMLElement | null;
+    if (!pageEl) return;
+
+    const pulse = innerDoc.createElement("div");
+    pulse.className = "zp-jump-pulse";
+
+    if (rect && rect.length === 4) {
+      const [x1, y1, x2, y2] = rect;
+      pulse.style.left = Math.min(x1, x2) + "px";
+      pulse.style.top = Math.min(y1, y2) + "px";
+      pulse.style.width = Math.max(24, Math.abs(x2 - x1)) + "px";
+      pulse.style.height = Math.max(16, Math.abs(y2 - y1)) + "px";
+    } else {
+      pulse.style.top = "20px";
+      pulse.style.left = "20px";
+      pulse.style.right = "20px";
+      pulse.style.height = "50px";
+    }
+
+    pageEl.appendChild(pulse);
+    const win = Zotero.getMainWindow();
+    win?.setTimeout(() => {
+      try { pulse.remove(); } catch (_) {}
+    }, 2200);
+  } catch (_) {}
+}
+
+/**
+ * Resolve a page number (which may be a page label like "2924" or a physical 1-indexed number)
+ * to a 0-indexed pageIndex for reader.navigate().
+ *
+ * Strategy:
+ * 1. Check if the page number matches a page label → use that label's index
+ * 2. Fall back to (page - 1) for simple 1-indexed physical pages
+ *
+ * This handles journal papers (labels "2924", "2925"...), papers with front matter
+ * (labels "-", "-", "-", "-", "1", "2"...), and normal arXiv papers ("1", "2", "3"...).
+ */
+function resolvePageIndex(reader: ZoteroReader, page: number): number {
+  try {
+    const iw = reader._iframeWindow?.wrappedJSObject;
+    const labels: string[] | null = iw?._reader?._primaryView?._pageLabels;
+    if (labels) {
+      const pageStr = String(page);
+      const labelIdx = labels.indexOf(pageStr);
+      if (labelIdx >= 0) return labelIdx;
+    }
+  } catch (_) {}
+  return page - 1;
 }
 
 function findAndScrollToText(self: ZPContext, reader: ZoteroReader, pageIndex: number, target: string): void {
   try {
-    const pv = reader._internalReader?._primaryView;
+    const ir = reader._internalReader || reader._iframeWindow?.wrappedJSObject?._reader;
+    const pv = ir?._primaryView;
     const page = pv?._pdfPages?.[pageIndex];
-    if (!page?.chars) { searchAndHighlight(reader, target); return; }
+    if (!page?.chars) { searchAndHighlight(reader, target, pageIndex); return; }
     const { text, textToChar } = buildSearchableText(page.chars);
-    const searchStr = decodeURIComponent(target).toLowerCase();
-    const idx = text.toLowerCase().indexOf(searchStr);
+    const rawTarget = decodeURIComponent(target);
+
+    // Normalize abbreviated targets: "Fig 3" → also try "Figure 3", "Eq 2" → "Equation 2", etc.
+    const variants = [rawTarget];
+    const abbrevMap: [RegExp, string][] = [
+      [/^Fig\.?\s*/i, "Figure "],
+      [/^Eq\.?\s*/i, "Equation "],
+      [/^Tab\.?\s*/i, "Table "],
+      [/^Alg\.?\s*/i, "Algorithm "],
+      [/^Sec\.?\s*/i, "Section "],
+      [/^Thm\.?\s*/i, "Theorem "],
+    ];
+    for (const [pat, full] of abbrevMap) {
+      if (pat.test(rawTarget)) {
+        variants.push(rawTarget.replace(pat, full));
+      }
+    }
+
+    // For each variant, try caption match first ("Figure 3:"), then dot, then plain
+    let idx = -1;
+    let matchStr = rawTarget.toLowerCase();
+    for (const v of variants) {
+      const s = v.toLowerCase();
+      const captionIdx = text.toLowerCase().indexOf(s + ":");
+      if (captionIdx >= 0) { idx = captionIdx; matchStr = s; break; }
+      const dotIdx = text.toLowerCase().indexOf(s + ".");
+      if (dotIdx >= 0) { idx = dotIdx; matchStr = s; break; }
+      const plainIdx = text.toLowerCase().indexOf(s);
+      if (plainIdx >= 0 && idx < 0) { idx = plainIdx; matchStr = s; }
+    }
+
     if (idx >= 0) {
       let startCI = -1, endCI = -1;
-      for (let ti = idx; ti < idx + searchStr.length; ti++) {
+      for (let ti = idx; ti < idx + matchStr.length; ti++) {
         const ci = textToChar[ti];
         if (ci >= 0) { if (startCI < 0) startCI = ci; endCI = ci; }
       }
@@ -124,16 +223,17 @@ function findAndScrollToText(self: ZPContext, reader: ZoteroReader, pageIndex: n
           Math.max(sc.rect[2], ec.rect[2]), Math.max(sc.rect[3], ec.rect[3]),
         ];
         reader.navigate({ position: { pageIndex, rects: [rect] } });
+        applyVisualPulse(reader, pageIndex, rect);
         return;
       }
     }
-    searchAndHighlight(reader, target);
+    searchAndHighlight(reader, target, pageIndex);
   } catch (_) {
-    searchAndHighlight(reader, target);
+    searchAndHighlight(reader, target, pageIndex);
   }
 }
 
-function searchAndHighlight(reader: ZoteroReader, targetId: string): void {
+function searchAndHighlight(reader: ZoteroReader, targetId: string, pageIndex?: number): void {
   try {
     const iw = reader._iframeWindow?.wrappedJSObject;
     if (!iw) return;
@@ -155,12 +255,10 @@ function searchAndHighlight(reader: ZoteroReader, targetId: string): void {
         phraseSearch: false, findPrevious: false,
       });
     }
+    if (pageIndex !== undefined) {
+      applyVisualPulse(reader, pageIndex);
+    }
   } catch (_) {}
-}
-
-export function isAgentConnected(self: ZPContext): boolean {
-  if (self._longPollWaiters.length > 0) return true;
-  return (Date.now() - self._lastAgentPollTime) < 60000;
 }
 
 export function isCurrentPaperIndexed(self: ZPContext): boolean {
@@ -174,8 +272,10 @@ export function isCurrentPaperIndexed(self: ZPContext): boolean {
     for (const nid of parent.getNotes()) {
       const note = Zotero.Items.get(nid) as ZoteroItem;
       if (!note) continue;
-      const ntitle = (note.getNote?.() || "").substring(0, 60);
-      if (ntitle.includes("[ZP-Index]")) return true;
+      const title = note.getNoteTitle?.() || "";
+      if (title.includes("[ZP-Index]")) return true;
+      const tags = note.getTags?.()?.map((t: { tag: string }) => t.tag) || [];
+      if (tags.includes("ZP-Catalogue") || tags.includes("ZP-SemanticIndex") || tags.some((t: string) => t.startsWith("ZP-Tab:"))) return true;
     }
     return false;
   } catch (_) { return false; }
@@ -190,153 +290,123 @@ export function injectReaderToolbar(self: ZPContext): void {
   const reader = self._activeReader();
   self._currentPaperIndexed = isCurrentPaperIndexed(self);
 
-  const existing = doc.getElementById("zp-skill-container");
+  if (!reader) return;
+  const iw = reader._iframeWindow;
+  if (!iw) return;
+  const rdoc = iw.document;
+  const endSection = rdoc.querySelector(".toolbar .end");
+  if (!endSection) return;
+
+  const existing = rdoc.getElementById("zp-toolbar-btns");
   if (existing) {
-    existing.style.display = reader ? "flex" : "none";
     updateButtonStates(self);
     return;
   }
 
-  const container = doc.createElement("div");
-  container.id = "zp-skill-container";
-  if (!reader) container.style.display = "none";
+  // Inject ZP styles into reader iframe if not already there
+  if (!rdoc.getElementById("zp-reader-styles")) {
+    const style = rdoc.createElement("style");
+    style.id = "zp-reader-styles";
+    style.textContent = `
+      #zp-toolbar-btns {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin: 0 2px;
+        padding-left: 5px;
+        border-left: 1px solid rgba(0,0,0,0.08);
+      }
+      .zp-toolbar-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: none;
+        border-radius: 4px;
+        background: transparent;
+        color: #64748b;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s;
+      }
+      .zp-toolbar-btn:hover {
+        background: rgba(0,0,0,0.06);
+        color: #1e293b;
+      }
+      .zp-toolbar-btn:active {
+        background: rgba(0,0,0,0.10);
+      }
+      .zp-toolbar-btn svg {
+        width: 16px;
+        height: 16px;
+      }
+    `;
+    rdoc.head.appendChild(style);
+  }
 
-  const agentOn = isAgentConnected(self);
-  const dot = doc.createElement("div");
-  dot.id = "zp-agent-dot";
-  dot.className = agentOn ? "connected" : "disconnected";
-  container.appendChild(dot);
+  const wrapper = rdoc.createElement("div");
+  wrapper.id = "zp-toolbar-btns";
 
-  const label = doc.createElement("span");
-  label.id = "zp-status-label";
-  label.className = agentOn ? "connected" : "disconnected";
-  label.textContent = agentOn ? "Agent Ready" : "No Agent";
-  container.appendChild(label);
-
-  container.appendChild(makeSep(doc));
+  const ICON_CATALOGUE = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><polyline points="10 2 10 10 13 7 16 10 16 2"/></svg>';
+  const ICON_INDEX = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5"/><path d="m10.2 6.3-3.9 3.9"/><circle cx="4.5" cy="12" r="2.5"/><path d="m13.8 6.3 3.9 3.9"/><circle cx="19.5" cy="12" r="2.5"/><path d="m10.2 17.7-3.9-3.9"/><path d="m13.8 17.7 3.9-3.9"/><circle cx="12" cy="19.5" r="2.5"/></svg>';
+  const ICON_CUSTOM_TAB = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
 
   const navBtns = [
-    { id: "zp-btn-catalogue", label: "Catalogue", noteTag: "ZP-Catalogue" },
-    { id: "zp-btn-notes", label: "Notes", noteTag: "ZP-SemanticIndex" },
+    { id: "zp-btn-catalogue", label: "Catalogue", noteTag: "ZP-Catalogue", icon: ICON_CATALOGUE },
+    { id: "zp-btn-notes", label: "Semantic Index", noteTag: "ZP-SemanticIndex", icon: ICON_INDEX },
   ];
   for (const nb of navBtns) {
-    const btn = doc.createElement("button");
+    const btn = rdoc.createElement("button");
     btn.id = nb.id;
-    btn.className = "zp-btn";
-    btn.textContent = nb.label;
+    btn.className = "toolbar-button zp-toolbar-btn";
+    btn.title = nb.label;
+    btn.innerHTML = nb.icon;
     if (!self._currentPaperIndexed) btn.style.display = "none";
     btn.addEventListener("click", function () { toggleDropdown(self, nb.noteTag, nb.label); });
-    container.appendChild(btn);
+    wrapper.appendChild(btn);
   }
 
-  container.appendChild(makeSep(doc));
-
-  for (const sk of self._config.buttons) {
-    if (sk.children && sk.children.length > 0) {
-      const group = doc.createElement("div");
-      group.className = "zp-btn-group";
-      group.id = "zp-group-" + sk.id;
-      if (sk.showWhen === "not-indexed" && self._currentPaperIndexed) group.style.display = "none";
-      if (sk.showWhen === "indexed" && !self._currentPaperIndexed) group.style.display = "none";
-
-      const trigger = doc.createElement("button");
-      trigger.id = "zp-btn-" + sk.id;
-      trigger.className = "zp-btn";
-      trigger.title = sk.prompt;
-      trigger.innerHTML = sk.label + " <span class=\"zp-arrow\">\u25BE</span>";
-      trigger.addEventListener("click", function (e) {
-        e.stopPropagation();
-        const menu = group.querySelector(".zp-menu") as HTMLElement;
-        if (!menu) return;
-        for (const m of doc.querySelectorAll(".zp-menu.open")) {
-          if (m !== menu) m.classList.remove("open");
-        }
-        menu.classList.toggle("open");
-      });
-      group.appendChild(trigger);
-
-      const menu = doc.createElement("div");
-      menu.className = "zp-menu";
-      for (const child of sk.children) {
-        const item = doc.createElement("button");
-        item.className = "zp-menu-item";
-        item.textContent = child.label;
-        item.title = child.prompt;
-        item.addEventListener("click", function (e) {
-          e.stopPropagation();
-          menu.classList.remove("open");
-          triggerSkill(self, child.skill, child.prompt, child.label);
-        });
-        menu.appendChild(item);
-      }
-      group.appendChild(menu);
-      container.appendChild(group);
-    } else {
-      const btn = doc.createElement("button");
-      btn.id = "zp-btn-" + sk.id;
-      btn.className = "zp-btn";
-      btn.dataset.showWhen = sk.showWhen || "always";
-      btn.title = sk.prompt;
-      if (sk.showWhen === "not-indexed" && self._currentPaperIndexed) btn.style.display = "none";
-      if (sk.showWhen === "indexed" && !self._currentPaperIndexed) btn.style.display = "none";
-      btn.textContent = sk.label;
-      btn.addEventListener("click", function () {
-        triggerSkill(self, sk.skill, sk.prompt, sk.label);
-      });
-      container.appendChild(btn);
-    }
+  // Dynamically discover any custom ZP-Tab:<name> notes on the active paper
+  const customTabs = discoverCustomTabs(self);
+  for (const ct of customTabs) {
+    const btn = rdoc.createElement("button");
+    btn.id = `zp-btn-tab-${ct.id}`;
+    btn.className = "toolbar-button zp-toolbar-btn zp-custom-tab-btn";
+    btn.title = ct.label;
+    btn.innerHTML = ICON_CUSTOM_TAB;
+    btn.addEventListener("click", function () { toggleDropdown(self, ct.tag, ct.label); });
+    wrapper.appendChild(btn);
   }
 
-  const badge = doc.createElement("span");
-  badge.id = "zp-info-badge";
-  badge.textContent = "?";
-  badge.title = "These buttons are customizable. Ask your agent: \"customize my Zotero toolbar buttons\" — e.g. add 'Summarize section', 'Compare with prior work', or 'List key equations'.";
-  container.appendChild(badge);
+  const findBtn = endSection.querySelector(".find");
+  if (findBtn) {
+    endSection.insertBefore(wrapper, findBtn);
+  } else {
+    endSection.appendChild(wrapper);
+  }
 
-  doc.documentElement.appendChild(container);
-  createDropdownPanel(self, doc);
-
-  doc.addEventListener("mousedown", (e) => {
-    for (const m of doc.querySelectorAll(".zp-menu.open")) {
-      const group = m.parentElement;
-      if (group && !group.contains(e.target as Node)) m.classList.remove("open");
-    }
+  // Close dropdown when clicking reader toolbar or PDF content (outside ZP buttons)
+  rdoc.addEventListener("mousedown", (e) => {
+    const panel = doc.getElementById("zp-dropdown-panel");
+    if (!panel?.classList.contains("visible")) return;
+    if ((e.target as HTMLElement)?.closest?.("#zp-toolbar-btns")) return;
+    panel.classList.remove("visible");
   }, true);
-}
-
-export function triggerSkill(self: ZPContext, skill: string, prompt: string, label: string): void {
-  if (!isAgentConnected(self)) {
-    self._showNotification({ headline: "No Agent", message: "Connect an agent first. Use /zotero-pair-connect or run: npx zotero-pair watch" });
-    return;
-  }
-  if (self._skillBusy) {
-    self._showNotification({ headline: "Busy", message: "Agent is working on another task..." });
-    return;
-  }
-  self._skillBusy = true;
-  updateButtonStates(self);
-  const ps = self._pageState();
-  let selectedText = "";
   try {
-    const r = self._activeReader();
-    if (r && typeof r.getSelectedText === "function") selectedText = r.getSelectedText() || "";
+    const iwu = (iw as unknown as { wrappedJSObject?: typeof iw }).wrappedJSObject || iw;
+    const innerFrame = iwu.document.querySelector("iframe") as HTMLIFrameElement | null;
+    const innerDoc = innerFrame?.contentDocument
+      || (innerFrame as unknown as { contentWindow?: { document?: Document } })?.contentWindow?.document;
+    if (innerDoc) {
+      innerDoc.addEventListener("mousedown", () => {
+        const panel = doc.getElementById("zp-dropdown-panel");
+        if (panel?.classList.contains("visible")) panel.classList.remove("visible");
+      }, true);
+    }
   } catch (_) {}
-  self._pushEvent("ui-trigger-skill", {
-    skill, prompt,
-    itemKey: (self._lastReaderState as Record<string, unknown>)?.itemKey || "",
-    attachmentKey: (self._lastReaderState as Record<string, unknown>)?.attachmentKey || "",
-    title: (self._lastReaderState as Record<string, unknown>)?.title || "",
-    page: ps.pageIndex + 1,
-    totalPages: ps.totalPages,
-    selectedText: selectedText || undefined,
-  });
-  self._showNotification({ headline: "Agent", message: label + " triggered" });
-}
 
-function makeSep(doc: Document): HTMLElement {
-  const sep = doc.createElement("div");
-  sep.className = "zp-separator";
-  return sep as HTMLElement;
+  createDropdownPanel(self, doc);
 }
 
 function createDropdownPanel(self: ZPContext, doc: Document): void {
@@ -364,8 +434,6 @@ function createDropdownPanel(self: ZPContext, doc: Document): void {
   doc.addEventListener("mousedown", (e) => {
     if (!panel.classList.contains("visible")) return;
     if (panel.contains(e.target as Node)) return;
-    const container = doc.getElementById("zp-skill-container");
-    if (container?.contains(e.target as Node)) return;
     panel.classList.remove("visible");
   }, true);
 }
@@ -409,7 +477,12 @@ function toggleDropdown(self: ZPContext, tag: string, label: string): void {
   for (const link of contentEl.querySelectorAll("a")) {
     const href = link.getAttribute("href") || "";
     const jump = parseJumpUrl(href);
-    if (jump) link.addEventListener("click", (e) => { e.preventDefault(); executeJump(self, jump); });
+    if (jump) {
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        executeJump(self, jump);
+      });
+    }
   }
 }
 
@@ -421,19 +494,22 @@ export function getIndexNoteHtml(self: ZPContext, tag: string): string | null {
     if (!att) return null;
     const parent = Zotero.Items.get(att.parentItemID || att.id) as ZoteroItem;
     if (!parent) return null;
-    const candidates: ZoteroItem[] = [];
+    const candidates: Array<{ note: ZoteroItem; version: number }> = [];
     for (const nid of parent.getNotes()) {
       const note = Zotero.Items.get(nid) as ZoteroItem;
       if (!note) continue;
       const tags = note.getTags().map((t) => t.tag);
-      if (tags.includes(tag)) { candidates.push(note); continue; }
-      const ntitle = (note.getNote() || "").substring(0, 100);
-      if (tag === "ZP-Catalogue" && ntitle.includes("[ZP-Index] Catalogue")) candidates.push(note);
-      if (tag === "ZP-SemanticIndex" && ntitle.includes("[ZP-Index] Semantic Index")) candidates.push(note);
+      const ntitle = note.getNoteTitle() || "";
+      const isMatch = tags.includes(tag)
+        || (tag === "ZP-Catalogue" && ntitle.includes("[ZP-Index] Catalogue"))
+        || (tag === "ZP-SemanticIndex" && ntitle.includes("[ZP-Index] Semantic Index"));
+      if (!isMatch) continue;
+      const vMatch = ntitle.match(/ v(\d+)$/);
+      candidates.push({ note, version: vMatch ? parseInt(vMatch[1]) : 1 });
     }
     if (!candidates.length) return null;
-    candidates.sort((a, b) => b.dateModified.localeCompare(a.dateModified));
-    return candidates[0].getNote();
+    candidates.sort((a, b) => b.version - a.version);
+    return candidates[0].note.getNote();
   } catch (_) { return null; }
 }
 
@@ -462,32 +538,73 @@ export function injectContextMenu(self: ZPContext): void {
   } catch (_) {}
 }
 
+/** Discover custom `ZP-Tab:<id>` notes attached to the active paper. */
+function discoverCustomTabs(self: ZPContext): Array<{ id: string; tag: string; label: string }> {
+  const out: Array<{ id: string; tag: string; label: string }> = [];
+  const seen = new Set<string>();
+  try {
+    const reader = self._activeReader();
+    if (!reader) return out;
+    const att = Zotero.Items.get(reader.itemID) as ZoteroItem;
+    if (!att) return out;
+    const parent = Zotero.Items.get(att.parentItemID || att.id) as ZoteroItem;
+    if (!parent) return out;
+    for (const nid of parent.getNotes()) {
+      const note = Zotero.Items.get(nid) as ZoteroItem;
+      if (!note) continue;
+      const tags = note.getTags?.()?.map((t: { tag: string }) => t.tag) || [];
+      for (const tag of tags) {
+        if (!tag.startsWith("ZP-Tab:")) continue;
+        const id = tag.slice("ZP-Tab:".length).trim().toLowerCase();
+        if (!id || id === "catalogue" || id === "semantic_index" || seen.has(id)) continue;
+        seen.add(id);
+        const label = id
+          .split(/[_-]+/)
+          .filter(Boolean)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(" ");
+        out.push({ id, tag, label });
+      }
+    }
+  } catch (_) {}
+  return out;
+}
+
 export function updateButtonStates(self: ZPContext): void {
   try {
-    const doc = Zotero.getMainWindow()?.document;
-    if (!doc) return;
-    const agentOn = isAgentConnected(self);
+    const reader = self._activeReader();
+    if (!reader) return;
+    const iw = reader._iframeWindow;
+    if (!iw) return;
+    const rdoc = iw.document;
     const indexed = self._currentPaperIndexed;
-    const dot = doc.getElementById("zp-agent-dot");
-    const nextDotClass = agentOn ? "connected" : "disconnected";
-    if (dot && dot.className !== nextDotClass) dot.className = nextDotClass;
-    const label = doc.getElementById("zp-status-label");
-    if (label) {
-      const nextText = self._skillBusy ? "Working..." : (agentOn ? "Agent Ready" : "No Agent");
-      const nextClass = self._skillBusy ? "connected" : (agentOn ? "connected" : "disconnected");
-      if (label.textContent !== nextText) label.textContent = nextText;
-      if (label.className !== nextClass) label.className = nextClass;
-    }
     for (const id of ["zp-btn-catalogue", "zp-btn-notes"]) {
-      const nb = doc.getElementById(id) as HTMLElement | null;
+      const nb = rdoc.getElementById(id) as HTMLElement | null;
       if (nb) nb.style.display = indexed ? "" : "none";
     }
-    for (const sk of self._config.buttons) {
-      const el = (doc.getElementById("zp-group-" + sk.id) || doc.getElementById("zp-btn-" + sk.id)) as HTMLElement | null;
-      if (el && sk.showWhen) {
-        if (sk.showWhen === "not-indexed") el.style.display = indexed ? "none" : "";
-        else if (sk.showWhen === "indexed") el.style.display = indexed ? "" : "none";
+
+    // Reconcile custom ZP-Tab:* buttons dynamically when notes change or tab switches
+    const wrapper = rdoc.getElementById("zp-toolbar-btns");
+    if (wrapper) {
+      for (const old of Array.from(wrapper.querySelectorAll(".zp-custom-tab-btn"))) {
+        old.remove();
       }
+      const ICON_CUSTOM_TAB = '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+      for (const ct of discoverCustomTabs(self)) {
+        const btn = rdoc.createElement("button");
+        btn.id = `zp-btn-tab-${ct.id}`;
+        btn.className = "toolbar-button zp-toolbar-btn zp-custom-tab-btn";
+        btn.title = ct.label;
+        btn.innerHTML = ICON_CUSTOM_TAB;
+        btn.addEventListener("click", function () { toggleDropdown(self, ct.tag, ct.label); });
+        wrapper.appendChild(btn);
+      }
+    }
+
+    const mainDoc = Zotero.getMainWindow()?.document;
+    const panel = mainDoc?.getElementById("zp-dropdown-panel");
+    if (panel?.classList.contains("visible") && !indexed) {
+      panel.classList.remove("visible");
     }
   } catch (_) {}
 }

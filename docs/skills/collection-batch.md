@@ -12,7 +12,7 @@ Batch ingestion. The agent applies the [Paper Notes](/skills/paper-notes) skill 
 
 ## How It Works
 
-1. The agent reads the sidebar-selected collection (your explicit choice — [why sidebar-first?](/guide/how-it-works#collection-resolution))
+1. The agent reads the sidebar-selected collection with `collection view --unindexed` (your explicit choice — [why sidebar-first?](/reference/api#collection-resolution-order))
 2. For each paper where `hasIndex: false`:
    - Extracts full paper text
    - Generates Catalogue + Semantic Index
@@ -23,7 +23,7 @@ Batch ingestion. The agent applies the [Paper Notes](/skills/paper-notes) skill 
 
 ## Multi-Collection Papers
 
-A paper can belong to multiple Zotero collections. The `collection` response includes per-item `collections[]` showing all memberships:
+A paper can belong to multiple Zotero collections. `collection view` returns per-item `collections[]` showing all memberships:
 
 ```json
 {

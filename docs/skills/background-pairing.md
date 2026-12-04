@@ -2,45 +2,34 @@
 
 **Skill file**: `skills/zotero-pair-connect/SKILL.md`
 
-Persistent agent connection. The agent holds a long-poll in the background and reacts to what you do in Zotero — page changes, text selection, and widget button clicks — without explicit chat commands.
+Persistent agent connection. The agent runs `zp watch` in the background and reacts when you trigger it from Zotero — without typing a chat command.
 
 ## Invoking
 
 > Use `/zotero-pair-connect` to pair with my Zotero in the background.
 
-The agent starts a background `watch` process and listens for events.
+The agent starts a background `watch` process and listens for triggers.
 
-## The Widget Interaction Loop
+## Triggering a skill from Zotero
 
-Once paired, the Zotero toolbar widget becomes interactive:
+Once paired, right-click one or more papers in your library and choose **Zotero Pair: Build RAG Index**. Zotero shows an "Agent Dispatched" toast, and `watch` prints a line like:
 
+```json
+{"type":"ui-trigger-skill","timestamp":"2026-01-01T12:00:00.000Z",
+ "skill":"skills/zotero-pair-note/SKILL.md","itemKeys":["ABCD1234"],"triggeredFrom":"context-menu"}
 ```
-┌────────────────────────────────────────────────────┐
-│  ● Agent Ready  │  Index  │  Explain  │  Figure    │
-└────────────────────────────────────────────────────┘
-```
 
-| Button | What happens |
-|--------|-------------|
-| **Index** | Agent receives `ui-trigger-skill` event with `skill: "ingest"` → executes [Paper Notes](/skills/paper-notes) skill |
-| **Explain** | Agent receives event with `skill: "explain"` → reads `context`, explains current page; uses `selectedText` if present |
-| **Figure** | Agent receives event with `skill: "crop"` → captures screenshot, analyzes visible figures/formulas |
+The agent loads the skill named in `skill` — [Paper Notes](/skills/paper-notes) — and runs it for every key in `itemKeys`, then signals completion with `zp ui done`.
 
-The green dot shows "Agent Ready" when connected. Buttons show a loading spinner during skill execution and return to idle when the agent signals `skill-done`.
+This is the hands-free mode: select papers in Zotero, click once, and the agent builds the notes and the search index.
 
-**This is the hands-free mode.** You read a paper, click "Explain" when something is confusing, click "Index" when you want structured notes. The agent responds without you typing in the chat.
+::: info Polling, not push
+`zp watch` polls the addon every 2 seconds (`--wait N` changes the interval). A trigger therefore reaches the agent within about that long. The addon keeps recent events in a buffer, so nothing is lost between polls.
+:::
 
-## Automatic Reactions
+## Other events
 
-Beyond button clicks, the agent receives events for:
-
-| Event | When | Possible agent action |
-|-------|------|----------------------|
-| `page-change` | You navigate to a different page | Refresh context, preload page analysis |
-| `text-select` | You highlight text in the PDF | Offer to explain the selection |
-| `reader-open` | You open a new paper | Greet, summarize, or check if indexed |
-
-The skill file defines dispatch rules — agents follow them to decide which events warrant a response.
+The addon records more than triggers — page changes, text selection, tab switches, annotations, opened papers. `watch` only forwards triggers, but your own tooling can read all of them from the [`/events`](/reference/api#event-types) endpoint.
 
 ## Requirements
 
@@ -57,7 +46,6 @@ If the agent doesn't support background tasks, the skill file instructs it to te
 
 ## Resilience
 
-- Empty polls (no events in 50s) are normal — auto-retries
-- Zotero restart → agent reconnects after 2s backoff
-- Agent shutdown → poll stops cleanly, widget reverts to "No Agent"
-- Multiple watchers supported (unusual but safe)
+- Polls that return nothing are normal — `watch` just keeps going
+- If Zotero restarts, `watch` reconnects on the next poll
+- Stopping the agent stops the process; nothing is left running in Zotero

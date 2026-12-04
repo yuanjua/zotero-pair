@@ -3,14 +3,14 @@ layout: home
 hero:
   name: Zotero Pair
   text: Bring Your Own Agent
-  tagline: "Install one addon. Any AI agent can now see what you're reading in Zotero — no API keys, no external apps, no configuration. Structured notes with hyperlinks stay in your library forever."
+  tagline: "Install one addon. Any AI agent can now see what you're reading in Zotero — no API keys, no external apps, no configuration."
   actions:
     - theme: brand
-      text: Install
+      text: Install (2 min)
       link: /guide/install
     - theme: alt
-      text: How It Works
-      link: /guide/how-it-works
+      text: What Can It Do?
+      link: /guide/what-is-zotero-pair
     - theme: alt
       text: GitHub
       link: https://github.com/yuanjua/zotero-pair
@@ -18,20 +18,20 @@ hero:
 features:
   - icon: 🔌
     title: Bring Your Own Agent
-    details: "Cursor, Claude Code, agy, Codex — any agent with shell access works. No API keys. No vendor lock-in. Just install the Zotero addon."
-  - icon: 📄
-    title: Everything Stays in Zotero
-    details: "Generated notes are Zotero child items with tags and hyperlinks. Searchable, exportable, version-controlled. No external database."
-  - icon: 📐
-    title: Character-Level PDF Access
-    details: "Bounding boxes, font metadata, citation overlays from Zotero's internal PDF.js. Equations detected via CM font families. Image pages identified via operator lists."
+    details: "Cursor, Claude Code, Codex, OpenCode — any agent with shell access works. Just install the addon, add skills with npx skills add, done."
   - icon: 📝
-    title: Karpathy-Style Structured Notes
-    details: "Cornell + MIT methodology: each section decomposed into What/How/Why with clickable zotero://note/jump hyperlinks to exact PDF coordinates."
+    title: Structured Notes in Zotero
+    details: "Cornell+MIT methodology notes with clickable hyperlinks to exact PDF pages. Every figure, equation, and table linked."
+  - icon: 🔍
+    title: Semantic Search Across Papers
+    details: "Local RAG database with hybrid vector+keyword search. One command to find and navigate to any concept across your library."
+  - icon: 📚
+    title: Batch Collection Processing
+    details: "Index entire collections with cross-paper literature matrices. Automated benchmark comparisons and method taxonomies."
   - icon: 🧩
-    title: Skill-Based Interaction
-    details: "Users invoke skills in their agent chat: /zotero-pair-note, /zotero-pair-note-collection. Or click buttons in the Zotero widget for hands-free pairing."
-  - icon: 🗺️
-    title: RAG-Ready Summaries
-    details: "Structured semantic indices are retrieval-optimized: less noise than raw paper text, section-level granularity, pre-decomposed into cue/note/takeaway format."
+    title: Install Skills in Seconds
+    details: "npx skills add yuanjua/zotero-pair — works with Cursor, Claude Code, Codex, Copilot, agy, and 70+ more agents."
+  - icon: 🔒
+    title: Local & Private
+    details: "Everything runs on your machine. No cloud services, no API keys, no data leaves your computer."
 ---

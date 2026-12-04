@@ -1,69 +1,71 @@
 # What is Zotero Pair?
 
-A Zotero addon that lets **any** AI agent see what you're reading — no API keys, no external apps, no configuration. Install the addon, add the skills to your agent, and it can read alongside you.
+Zotero Pair lets you use any AI agent (Cursor, Claude Code, Codex, OpenCode) as a research assistant while reading papers in Zotero.
 
-## Bring Your Own Agent
+**Install one addon. Your agent can now see what you're reading.**
 
-There is no "Zotero Pair agent." You use yours — Cursor, Claude Code, agy, Codex, Copilot, or anything that can read a file and run shell commands. The addon exposes your Zotero reader state through local HTTP endpoints. The agent consumes them via a CLI wrapper and [skill files](https://github.com/vercel-labs/skills) that teach it what to do.
+## What Can It Do?
 
-Install the skills with one command:
+### 📝 Deep Paper Indexing
+Tell your agent "index this paper" and it creates two structured notes inside Zotero:
+
+- **Catalogue** — hyperlinked table of contents linking every section, figure, equation, and table to its PDF page
+- **Semantic Index** — Cornell+MIT knowledge decomposition: What was done? How does it compare? Why does it matter?
+
+Every reference is a clickable `zotero://note/jump` hyperlink that takes you to the exact page.
+
+### 📚 Collection Batch Processing
+Tell your agent "index this collection" and it processes every paper, plus generates a cross-paper **Comparative Literature Matrix** with benchmark comparisons.
+
+### 🔍 Semantic Search (RAG)
+Once papers are indexed — your agent-written notes **and** the full PDF text, with exact page numbers — search across your entire library, in English or Chinese/Japanese/Korean and other languages. Everything runs locally; setup is one command (`npx zotero-pair rag setup`, see [RAG Search](/reference/rag)).
 
 ```bash
-npx skills add yuanjua/zotero-pair
+npx zotero-pair rag search "attention mechanism with linear complexity"
 ```
 
-No API keys. No cloud service. No vendor lock-in. Your agent, your Zotero, your machine.
+Or let the agent search and navigate for you — one command:
 
-## Everything Stays in Zotero
+```bash
+npx zotero-pair rag locate "gating theorem for selective SSM"
+# → Found: "Mamba" p.8 (score: 0.033) ✓ Navigated
+```
 
-Generated notes — the Catalogue (hyperlinked table of contents) and Semantic Index (compressed knowledge decomposition) — are **Zotero child items**. They live under the parent paper in your library with tags (`Agent-Summary`, `ZP-Catalogue`, `ZP-SemanticIndex`). They're searchable, exportable, and persistent. No external database, no separate app.
+### 💬 Interactive Reading
+While reading, ask your agent questions about the current page, figure, or equation. The agent reads the same content you see and responds in context.
 
-The notes contain clickable `zotero://note/jump?page=N` hyperlinks. Click a link in the note editor and the PDF reader jumps to that exact location — page-level or sub-page coordinate precision.
+## How It Works
 
-## Structured Notes, Not Summaries
+```
+You reading in Zotero          Your AI agent
+┌──────────────────┐          ┌──────────────────┐
+│  PDF Reader       │  HTTP    │  Cursor / Claude  │
+│  Open paper       │◄────────│  Code / Codex     │
+│  Select text      │────────►│                    │
+│  See annotations  │         │  Uses skills to    │
+│                   │         │  read, search,     │
+│  Notes appear     │         │  annotate, index   │
+│  in your library  │         │                    │
+└──────────────────┘          └──────────────────┘
+```
 
-Inspired by Andrej Karpathy's approach to paper notes and grounded in established methodology:
+1. **You** open a PDF in Zotero
+2. **Your agent** calls CLI commands (`npx zotero-pair status`, `paper view`, etc.)
+3. **The addon** responds with paper content, metadata, page text
+4. **Your agent** generates structured notes, searches, or answers questions
+5. **Notes stay in Zotero** — searchable, exportable, hyperlinked, version-controlled
 
-**Cornell Note-Taking System** — each section has a Cue (heading), Notes (body), and Summary (takeaway). Designed for retrieval: the cue is a machine-searchable anchor, the body answers specific questions, the takeaway compresses to one sentence.
+## Key Principles
 
-**MIT "Big Picture" Synthesis** — notes answer three questions: *What was done?*, *How does it compare?*, *Why does it matter?* This produces notes that capture contribution context, not just content.
+- **Agent-agnostic**: Works with any tool that can run shell commands
+- **Everything stays in Zotero**: Notes are Zotero items, not external files
+- **Non-intrusive**: Agent reads silently by default — only navigates when you ask
+- **Version-safe**: Notes are auto-versioned (`v1`, `v2`, `v3`…). Old versions never deleted
+- **Local-first**: All data stays on your machine. No cloud services, no API keys
 
-The result is a Semantic Index where every section is a self-contained knowledge unit with precise hyperlinks back into the PDF. Structured for both human review and [machine retrieval](/project/roadmap#rag-over-structured-summaries).
+## Getting Started
 
-## How Users Interact
-
-### 1. Skill in Chat
-
-The most common. You tell your agent to use a skill:
-
-> "Use `/zotero-pair-note` to ingest the paper I'm reading."
-
-> "Use `/zotero-pair` — what's the loss function on this page?"
-
-The agent reads the skill file, discovers the commands, and executes autonomously.
-
-### 2. Widget Buttons
-
-The addon injects a floating toolbar into the Zotero reader with buttons: **Index**, **Explain**, **Figure**. When an agent is connected via background pairing, clicking a button triggers the corresponding skill — no typing required.
-
-### 3. Background Pairing
-
-The agent holds a persistent long-poll connection. It reacts to page changes, text selection, and widget button clicks automatically. The Zotero widget shows a green "Agent Ready" dot.
-
-## What the Agent Can Access
-
-| Data | Source | Method |
-|------|--------|--------|
-| Current paper, page, selected text | Reader state | `Zotero.Reader.getByTabID()` |
-| Text with bounding boxes per character | `_pdfPages[n].chars[]` | PDF.js internals |
-| Citation and reference overlays | `_pdfPages[n].overlays[]` | PDF.js internals |
-| Raster image detection | `getOperatorList()` opcodes 85-87 | pdf.js page proxy |
-| PDF outline / bookmarks | `_primaryView._outline` | PDF.js internals |
-| Item metadata, annotations, notes | Zotero database | `Zotero.Items`, `Zotero.Collections` |
-| Viewport screenshot (base64 PNG) | Canvas capture | Reader iframe |
-| Collection items with index status | Library + tag scan | `getChildItems()` + `[ZP-Index]` prefix |
-| Real-time events | Event buffer | HTTP long-polling |
-
-## License
-
-Zotero is [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). Addons that hook into Zotero's internal APIs are derivative works. Zotero Pair is therefore licensed under **AGPL-3.0-or-later**. See [LICENSE](https://github.com/yuanjua/zotero-pair/blob/main/LICENSE).
+1. [Install the addon](/guide/install) (2 minutes)
+2. Add skills to your agent: `npx skills add yuanjua/zotero-pair`
+3. Open a paper in Zotero
+4. Tell your agent: "Index this paper"
