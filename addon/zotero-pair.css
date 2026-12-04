@@ -1,7 +1,7 @@
 /* Zotero Pair — Dropdown Panel (main window) */
 
-/* Reader toolbar buttons are styled in src/addon/ui.ts (inside the reader iframe), using Zotero's own
-   `toolbar-button` class so they match the native buttons in light and dark mode. */
+/* Reader toolbar buttons live in the reader iframe, so they are styled in src/addon/ui.ts, with Zotero's own
+   colour variables so they match the native buttons in light and dark mode. */
 
 /* ── Dropdown Panel ── */
 #zp-dropdown-panel {

@@ -63,8 +63,8 @@ List, add, and remove custom note tabs in ~/.zpdb/config.json.
 
 | Command | Description |
 |---|---|
-| `tab list [--json]` | List configured note tabs (defaults + custom tabs from config.json) with their toolbar icon or number |
-| `tab add <ID> [--label "Label"] [--icon 🧪] [--description "..."] [--no-rag \| --rag]` | Add or update a custom note tab in config.json. `--icon` is one emoji or up to 3 characters (default: the tab's number); anything you do not pass keeps its current value |
+| `tab list [--json]` | List configured note tabs (defaults + custom tabs from config.json) |
+| `tab add <ID> [--label "Label"] [--description "..."] [--no-rag \| --rag]` | Add or update a custom note tab in config.json. Anything you do not pass keeps its current value |
 | `tab remove <ID>` | Remove a custom tab from config.json (built-in defaults cannot be removed) |
 
 ## collection

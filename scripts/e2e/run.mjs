@@ -8,7 +8,6 @@
  *
  * What it proves, in order:
  *   1. the xpi installs into a fresh Zotero profile and its endpoints answer (version == package.json)
- *   1b. custom note tabs (`zp tab add --icon`) reach the addon, which numbers/labels the toolbar buttons from them
  *   2. a paper with a PDF can be created through Zotero's own connector API and found with `zp library search`
  *   3. `zp rag setup` works from scratch (sqlite-vector, private Python venv, default embedding model, self-test)
  *   4. a note is written into Zotero (`zp note create --index`) and read back
@@ -261,25 +260,6 @@ async function main() {
     assert(ping.data?.connected === true, `ping: ${ping.stdout}`);
     zp(["status"], { json: false });
     zp(["tabs"], { json: false });
-  });
-
-  await step("custom tabs: `tab add` hands the icon / number order to the addon", async () => {
-    const withIcon = zp(["tab", "add", "e2e_exp", "--label", "E2E Experiments", "--icon", "🧪"]);
-    assert(withIcon.data?.addon === "synced", `tab add did not reach the addon: ${withIcon.stdout}`);
-    const plain = zp(["tab", "add", "e2e_plain"]);
-    assert(plain.data?.button === "#2", `a tab without an icon should be numbered #2, got ${plain.data?.button}`);
-    const got = await http("/zotero-pair/tabs");
-    assert(got.status === 200, `GET /tabs → ${got.status}: ${got.text.slice(0, 200)}`);
-    assert(JSON.stringify(got.json.tabs) === JSON.stringify([{ id: "e2e_exp", label: "E2E Experiments", icon: "🧪" }, { id: "e2e_plain", label: "E2e Plain" }]),
-      `the addon holds the wrong tab list: ${got.text}`);
-    const bad = await http("/zotero-pair/tabs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nope: 1 }) });
-    assert(bad.status === 400, `a malformed body should be a 400, got ${bad.status}`);
-    assert(zp(["tab", "add", "e2e_bad", "--icon", "far too long"], { allowFail: true }).code === 2, "an over-long icon should be a usage error (exit 2)");
-    zp(["tab", "remove", "e2e_exp"]);
-    zp(["tab", "remove", "e2e_plain"]);
-    const after = await http("/zotero-pair/tabs");
-    assert(after.json.tabs.length === 0, `removed tabs are still in the addon: ${after.text}`);
-    return "icon, number, validation and removal reach the running addon";
   });
 
   await step("create a paper with a PDF through Zotero's connector API", async () => {

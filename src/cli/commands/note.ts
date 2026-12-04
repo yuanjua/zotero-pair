@@ -24,7 +24,6 @@ import {
 } from "../../sdk/outbox.js";
 import type { ZoteroPairClient } from "../../sdk/index.js";
 import { loadConfig, resolveTab, inferTabFromNote } from "../../config.js";
-import { syncTabsToAddon } from "../tabs-sync.js";
 
 /** Outcome of the best-effort RAG step. `error` is set when indexing was skipped (the notes are saved either way). */
 export interface RagIndexResult {
@@ -270,7 +269,6 @@ async function persistNotes(
     if (writeResult.error) {
       throw new CliError("write_failed", String(writeResult.error), "Check the parentKey and Zotero connection.");
     }
-    await syncTabsToAddon(zp); // so the toolbar buttons for any new custom-tab note get the right number/icon
     return { writeResult, queued: null };
   } catch (err) {
     if (!isConnectionError(err)) throw err;
@@ -506,7 +504,6 @@ export const noteCommands: CommandDef[] = [
       }
 
       const report = await flushPendingWrites(zp);
-      if (report.flushed.length > 0) await syncTabsToAddon(zp);
       emit(
         report,
         () => {

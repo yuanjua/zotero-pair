@@ -27,9 +27,8 @@ declare namespace Zotero {
   function getActiveZoteroPane(): ZoteroPane | null;
 
   namespace Prefs {
-    /** `global: true` takes a full key ("extensions.zotero-pair.x") instead of one relative to extensions.zotero. */
-    function get(key: string, global?: boolean): unknown;
-    function set(key: string, value: string | number | boolean, global?: boolean): void;
+    function get(key: string): unknown;
+    function set(key: string, value: string | number | boolean): void;
   }
 
   namespace Server {

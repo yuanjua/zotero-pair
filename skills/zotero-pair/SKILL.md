@@ -50,8 +50,8 @@ description: Entry point for the user's Zotero PDF reader — explain, search, n
 ### Tabs (the extra note categories on each paper)
 | Command | Purpose |
 |---|---|
-| `tab list` | Tabs with their toolbar icon or number and whether they are searched |
-| `tab add ID [--label L] [--icon 🧪] [--description D] [--no-rag]` | Create or update a tab (re-running changes only what you pass) |
+| `tab list` | Tabs and whether they are searched |
+| `tab add ID [--label L] [--description D] [--no-rag]` | Create or update a tab (re-running changes only what you pass) |
 | `tab remove ID` | Remove a custom tab (its notes stay in Zotero) |
 | `note create --key K --tab ID --body-file F` | Write a note into a tab |
 
@@ -78,7 +78,7 @@ Users speak naturally. Match what they say to a skill, load it, and just do the 
 | "index everything in this collection", "build a literature matrix" | `../zotero-pair-note-collection/SKILL.md` |
 | "which papers say…", "find where X is discussed", "compare these papers on…" | `../zotero-pair-rag/SKILL.md` |
 | "set up search across my papers", "install semantic search", or `rag stats` fails | `../setup-rag/SKILL.md` |
-| "add a tab for…", "give the tab an icon", "what tabs do I have", "don't search the scratch tab", "put this in my X tab" | `../zotero-pair-tabs/SKILL.md` |
+| "add a tab for…", "what tabs do I have", "don't search the scratch tab", "put this in my X tab" | `../zotero-pair-tabs/SKILL.md` |
 | "watch Zotero for me", "connect to Zotero" | `../zotero-pair-connect/SKILL.md` |
 | "explain this", "what does Figure 2 show", "walk me through equation 3", "where is the ablation" | the sibling skills `../zotero-pair-explain/SKILL.md`, `../zotero-pair-figure/SKILL.md`, `../zotero-pair-formula/SKILL.md`, `../zotero-pair-find/SKILL.md` |
 

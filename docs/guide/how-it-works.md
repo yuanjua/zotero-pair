@@ -89,8 +89,8 @@ The addon adds a few buttons to the PDF reader's toolbar, styled with Zotero's o
 
 | Button | Icon | Opens |
 |--------|------|-------|
-| **Catalogue** | connected-nodes map | the paper's `ZP-Catalogue` note |
+| **Catalogue** | connected nodes | the paper's `ZP-Catalogue` note |
 | **Semantic Index** | outlined sticky note | the paper's `ZP-SemanticIndex` note |
-| a [custom tab](/project/customization#note-tabs) | its emoji / short `icon`, or its number (1, 2, ...) | that tab's notes |
+| a [custom tab](/project/customization#note-tabs) | its number (1, 2, ...) | that tab's notes |
 
 They appear when the current paper has `[ZP-Index]` child notes. Clicking shows the note content inline with clickable `zotero://note/jump` hyperlinks.

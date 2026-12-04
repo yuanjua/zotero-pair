@@ -75,7 +75,7 @@ Ask your agent in plain language — the skills do the rest:
 | `/zotero-pair-note` | Ingest a paper into Catalogue + Semantic Index child notes |
 | `/zotero-pair-note-collection` | Batch-ingest a collection and build a cross-paper comparison matrix |
 | `/zotero-pair-rag` | Search the whole library with citations |
-| `/zotero-pair-tabs` | Add, rename, re-icon or remove your own note tabs, in plain language |
+| `/zotero-pair-tabs` | Add, rename or remove your own note tabs, in plain language |
 | `/setup-rag` | Guided search setup |
 | `/zotero-pair-connect` | Background pairing with the in-reader buttons |
 
