@@ -357,6 +357,56 @@ async function main() {
     return `pages ${out.join(" ")}, note found, filters respected`;
   });
 
+  // ── Notes written by an early release carry a "[ZP-Index] " title prefix. They must keep working: recognised by
+  //    their tags, grouped with new versions, and superseded (not duplicated) in search. ──
+  const post = async (path, body) => {
+    const r = await http(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    assert(r.status === 200, `${path} → HTTP ${r.status} ${r.text.slice(0, 300)}`);
+    return r.json;
+  };
+  const noteFile = (name, text) => { const f = join(WORK, name); writeFileSync(f, text); return f; };
+  const titlesOf = (d) => (d?.notes ?? []).map((n) => n.title).sort();
+  const hasAll = (have, want) => want.every((t) => have.includes(t));
+  const ragFts = (q, extra = []) => hitsOf(zp(["rag", "search", q, "--mode", "fts", "--paper", ctx.key, ...extra]).data);
+
+  await step("notes from an early release ([ZP-Index] titles) are still recognised", async () => {
+    const w = await post("/zotero-pair/ingest-write", { parentKey: ctx.key, tag: "Agent-Summary", notes: [
+      { html: "<h1>[ZP-Index] Catalogue</h1><p>legacy catalogue marker kestrel</p>", extraTags: ["ZP-Catalogue"] },
+      { html: "<h1>[ZP-Index] Semantic Index</h1><h2>Old</h2><p>legacy semantic marker zebra about migration</p>", extraTags: ["ZP-SemanticIndex"] },
+    ] });
+    const t = w.created.map((c) => c.title);
+    assert(JSON.stringify(t) === JSON.stringify(["[ZP-Index] Catalogue v1", "[ZP-Index] Semantic Index v1"]), `titles: ${t}`);
+    return t.join(" | ");
+  });
+
+  await step("new notes carry no prefix and continue the old numbering", async () => {
+    const sem = noteFile("semantic2.md", "## The Core Problem\n\nNew semantic marker ibis about satellite tags.\n");
+    const exp = noteFile("experiments.md", "## Ablations\n\nThe unique word for this note is wombat.\n");
+    const w = zp(["note", "create", ctx.key, "--tabs", `semantic_index=${sem},experiments=${exp}`], { timeout: 120_000 });
+    const t = (w.data?.created ?? []).map((c) => c.title);
+    assert(JSON.stringify(t) === JSON.stringify(["Semantic Index v2", "Experiments v1"]), `titles: ${JSON.stringify(w.data).slice(0, 300)}`);
+    return t.join(" | ");
+  });
+
+  await step("note list groups old and new titles: latest of each, or every version with --all", async () => {
+    const latest = titlesOf(zp(["note", "list", ctx.key]).data);
+    assert(hasAll(latest, ["Experiments v1", "Semantic Index v2", "[ZP-Index] Catalogue v1"]), `latest: ${latest}`);
+    assert(!latest.includes("[ZP-Index] Semantic Index v1"), "the superseded v1 is listed as latest");
+    const all = titlesOf(zp(["note", "list", ctx.key, "--all"]).data);
+    assert(all.includes("[ZP-Index] Semantic Index v1") && all.includes("Semantic Index v2"), `all: ${all}`);
+    return `latest ${latest.length}, all ${all.length}`;
+  });
+
+  await step("rag index: only the newest version of a note is searchable; --tab filters", async () => {
+    assert(zp(["rag", "index", ctx.key], { timeout: 600_000 }).code === 0, "rag index failed");
+    assert(!ragFts("zebra").some((h) => h.sourceType !== "page_text"), "the superseded legacy v1 is still indexed");
+    assert(ragFts("ibis").some((h) => h.sourceType === "semantic_index"), "the new v2 is not indexed as semantic_index");
+    assert(ragFts("kestrel").some((h) => h.sourceType === "catalogue"), "the legacy catalogue (still the newest) is not indexed");
+    const onlyExp = ragFts("wombat", ["--tab", "experiments"]);
+    assert(onlyExp.length > 0 && onlyExp.every((h) => h.sourceType === "experiments"), `--tab experiments: ${JSON.stringify(onlyExp.map((h) => h.sourceType))}`);
+    assert(ragFts("wombat", ["--tab", "catalogue"]).length === 0, "--tab catalogue returned an experiments note");
+  });
+
   if (process.env.E2E_SKIP_OFFLINE !== "1") {
     await step("Zotero closed → library still readable, a note write is queued", async () => {
       await stopZotero();
