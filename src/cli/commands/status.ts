@@ -66,7 +66,7 @@ export const statusCommands: CommandDef[] = [
           name: "zotero",
           ok: false,
           detail: `Not reachable at ${zp.bridge.baseUrl} (${e instanceof Error ? e.message : String(e)})`,
-          fix: "Start Zotero with the Zotero Pair addon installed.",
+          fix: "Start Zotero with the Zotero Pair addon installed. If it is running, check that its local server is on (extensions.zotero.httpServer.enabled, the default) and not blocked by another program: see the docs Troubleshooting page.",
         });
       }
 

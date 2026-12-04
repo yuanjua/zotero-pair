@@ -92,7 +92,7 @@ export async function runCli(argv: string[]): Promise<void> {
       emitError(
         "not_connected",
         `Connection refused at ${process.env.ZOTERO_BASE_URL || "http://127.0.0.1:23119"}`,
-        "Start Zotero with the Zotero Pair addon installed, then run 'zp doctor'.",
+        "Start Zotero with the Zotero Pair addon installed, then run 'zp doctor'. If Zotero is already running, its local server may be off or its port taken: see https://yuanjua.github.io/zotero-pair/reference/troubleshooting",
         json,
         EXIT_CODES.NOT_CONNECTED,
       );

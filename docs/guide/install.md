@@ -75,12 +75,12 @@ Expected:
 Connected: yes, plugin zotero-pair v0.1.0, Zotero 7.x.x
 ```
 
-::: tip No API keys needed
-The addon communicates via HTTP on `localhost:23119` — the same port Zotero's browser connector uses. No tokens, no configuration, no external services.
+::: tip No API keys, no Zotero settings
+The addon communicates via HTTP on `localhost:23119` — the same port Zotero's browser connector uses. That server is on by default, so there is nothing to switch on in Zotero. No tokens, no configuration, no external services.
 :::
 
 ::: warning Connection refused?
-Make sure Zotero is running and a PDF is open. See [Troubleshooting](/reference/troubleshooting) for more.
+Make sure Zotero is running and the addon is enabled (**Tools → Plugins**). `ping` does not need a PDF to be open. See [Troubleshooting](/reference/troubleshooting) for more.
 :::
 
 ## Step 2 — Add Skills to Your Agent

@@ -14,7 +14,7 @@
  *   5. `zp rag index` extracts every PDF page offline and the searches return the right page numbers
  *   6. with Zotero closed the CLI still reads the library; a write is queued and flushed on the next start
  *
- * Isolation: its own profile, data directory, HTTP port (E2E_PORT, default 23119) and ZPDB_DIR — your real Zotero
+ * Isolation: its own profile, data directory, HTTP port (E2E_PORT, otherwise Zotero's default 23119) and ZPDB_DIR — your real Zotero
  * library and ~/.zpdb are never read or written. Set E2E_PORT=23199 to run next to a Zotero you have open.
  *
  * Environment: ZOTERO_BIN (required) · E2E_PORT · E2E_DIR (work dir; default a temp dir) · ZPDB_DIR (default
@@ -92,8 +92,9 @@ function buildPdf(pages) {
 
 const prefs = {
   "extensions.autoDisableScopes": 0, // accept the sideloaded xpi without the "enable this add-on?" prompt
-  "extensions.zotero.httpServer.enabled": true,
-  "extensions.zotero.httpServer.port": PORT,
+  // Zotero's HTTP server is deliberately left at Zotero's own defaults (enabled, port 23119): the run then proves a
+  // user has to change nothing. Only an explicit E2E_PORT moves it, to run next to a Zotero you have open.
+  ...(process.env.E2E_PORT ? { "extensions.zotero.httpServer.port": PORT } : {}),
   "extensions.zotero.dataDir": DATA,
   "extensions.zotero.useDataDir": true,
   "extensions.zotero.firstRun.skipFirefoxProfileAccess": true,
@@ -241,7 +242,8 @@ async function main() {
   assert(existsSync(CLI) && existsSync(XPI), "dist/cli.js or dist/zotero-pair.xpi missing — run `npm run build:all` first");
   mkdirSync(CWD, { recursive: true });
   mkdirSync(ZPDB, { recursive: true });
-  log(`work dir ${WORK} · port ${PORT} · ZPDB_DIR ${ZPDB}`);
+  log(`work dir ${WORK} · ZPDB_DIR ${ZPDB}`);
+  log(`Zotero HTTP server: ${process.env.E2E_PORT ? `port overridden to ${PORT}` : "left at Zotero's defaults (enabled, port 23119)"}`);
 
   const pdf = buildPdf(PAGES);
 

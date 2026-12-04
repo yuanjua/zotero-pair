@@ -14,6 +14,22 @@ function job(text: string, name: string): string {
   return m[1];
 }
 
+describe("end-to-end test profile", () => {
+  const e2e = readFileSync(join(ROOT, "scripts", "e2e", "run.mjs"), "utf8");
+  const prefsBlock = e2e.match(/const prefs = \{[\s\S]*?\n\};/)?.[0] ?? "";
+
+  it("leaves Zotero's HTTP server on its defaults, so passing proves users need no setting", () => {
+    expect(prefsBlock).not.toBe("");
+    // Zotero ships httpServer.enabled=true and port 23119. Forcing either here would hide a regression.
+    expect(prefsBlock).not.toMatch(/^\s*"extensions\.zotero\.httpServer\.enabled"/m);
+    expect(prefsBlock).not.toMatch(/^\s*"extensions\.zotero\.httpServer\.port"/m);
+  });
+
+  it("only moves the port when E2E_PORT is given", () => {
+    expect(prefsBlock).toMatch(/process\.env\.E2E_PORT \? \{ "extensions\.zotero\.httpServer\.port": PORT \} : \{\}/);
+  });
+});
+
 describe("CI workflows", () => {
   const ci = workflows["ci.yml"];
 

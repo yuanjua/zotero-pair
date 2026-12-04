@@ -10,6 +10,18 @@
    - If you see JSON with `"connected": true` → addon is working
    - If you see "No endpoint found" → addon isn't loaded, restart Zotero
 4. If the addon shows as disabled, enable it and restart Zotero
+5. Zotero running, addon enabled, and still nothing at that URL? See [Zotero's local server](#zotero-s-local-server-is-off-or-its-port-is-taken) below
+
+## Zotero's local server is off or its port is taken
+
+The addon's endpoints live on Zotero's built-in local server. Zotero starts it only when the preference `extensions.zotero.httpServer.enabled` is `true`, which is the default, so most people never touch it. There is no switch for it in Settings, so it is off only if someone turned it off.
+
+1. **Settings → Advanced → Config Editor**, search for `httpServer`
+2. `extensions.zotero.httpServer.enabled` must be `true`; `extensions.zotero.httpServer.port` is `23119` unless you changed it
+3. Restart Zotero
+4. If another program (a second Zotero, for example) already uses the port, Zotero's server cannot start. Quit the other program, or give Zotero a free port and point the CLI at it: `ZOTERO_BASE_URL=http://127.0.0.1:<port> npx zotero-pair ping`
+
+Zotero's separate "local API" setting (Settings → Advanced) is not needed.
 
 ## No active reader
 
