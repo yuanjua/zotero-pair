@@ -44,7 +44,7 @@ Exit code `0` = ready. Exit code `4` = a required step failed; the output names 
 |---|---|
 | sqlite-vector download failed | GitHub unreachable → set `ZP_VECTOR_URL` to a mirror URL, or follow the docs' manual install, then re-run |
 | Model download failed / very slow | Set `HF_ENDPOINT=https://hf-mirror.com` and re-run (Node ignores `HTTPS_PROXY` for this download) |
-| "Python 3.11+ not found (saw python3 = 3.9.6)", or "could not create venv" | Install Python 3.11+ (macOS: `brew install python`; Windows: python.org; Debian/Ubuntu: `sudo apt install python3 python3-venv`) and re-run — or accept `--no-python` (then full text only covers pages near the viewport) |
+| "Python 3.11+ not found (saw python3 = 3.9.6)", `import pymupdf4llm` fails (Python too new), or "could not create venv" | Install Python 3.12 or 3.13 (macOS: `brew install python`; Windows: python.org; Debian/Ubuntu: `sudo apt install python3 python3-venv`) and re-run — or accept `--no-python` (then full text only covers pages near the viewport) |
 | Self-test failed | Run `npx zotero-pair doctor` and report its output |
 
 ## Step 3 — Verify

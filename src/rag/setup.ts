@@ -139,11 +139,18 @@ export async function installVectorExtension(
  */
 export const MIN_PYTHON: readonly [number, number] = [3, 11];
 
-/** Interpreters to try, in order: the default first, then explicit versions so a stale default can't block a good install. */
+/**
+ * Minor versions to try first, best first. pymupdf4llm pulls in onnxruntime and numpy, whose wheels trail new
+ * Python releases by months: a brand-new interpreter (Windows `py -3` picks the newest one installed) makes
+ * pip backtrack to an empty placeholder. 3.12/3.13 have wheels everywhere; anything newer is only a fallback.
+ */
+export const PREFERRED_MINORS: readonly number[] = [12, 13, 11, 14];
+
+/** Interpreters to look for. Several, because the default one is often the wrong one (stale system Python, or too new). */
 export function systemPythonCommands(platform: string = process.platform): string[][] {
   return platform === "win32"
-    ? [["py", "-3"], ["python"], ["py", "-3.13"], ["py", "-3.12"], ["py", "-3.11"], ["python3"]]
-    : [["python3"], ["python3.13"], ["python3.12"], ["python3.11"], ["python3.14"], ["python"]];
+    ? [["py", "-3"], ["python"], ["py", "-3.12"], ["py", "-3.13"], ["py", "-3.11"], ["py", "-3.14"], ["python3"]]
+    : [["python3"], ["python3.12"], ["python3.13"], ["python3.11"], ["python3.14"], ["python"]];
 }
 
 /** Prints "X.Y.Z" for an interpreter command, or null if it is missing or broken. */
@@ -160,52 +167,83 @@ export function pythonOk(version: string): boolean {
   return major > MIN_PYTHON[0] || (major === MIN_PYTHON[0] && minor >= MIN_PYTHON[1]);
 }
 
-/** First interpreter that is new enough; otherwise what was seen (for a useful error message). */
+/** Lower is better: the preferred minors in order, then newer releases oldest-first. */
+export function pythonRank(version: string): number {
+  const [major, minor] = version.split(".").map(Number);
+  const i = major === 3 ? PREFERRED_MINORS.indexOf(minor) : -1;
+  return i >= 0 ? i : 100 + major * 100 + minor;
+}
+
+export interface PythonCandidate { cmd: string[]; version: string }
+
+/** Every usable interpreter (new enough), best first, one per exact version; plus what was seen if none qualifies. */
+export async function findPythons(
+  probe: PythonProbe = probePython,
+  platform: string = process.platform,
+): Promise<{ found: PythonCandidate[]; seen: string[] }> {
+  const found: PythonCandidate[] = [];
+  const seen: string[] = [];
+  const versions = new Set<string>();
+  for (const cmd of systemPythonCommands(platform)) {
+    const version = await probe(cmd);
+    if (!version) continue;
+    if (!pythonOk(version)) { seen.push(`${cmd.join(" ")} = ${version}`); continue; }
+    if (versions.has(version)) continue; // `python`, `python3` and `py -3.12` are often the same interpreter
+    versions.add(version);
+    found.push({ cmd, version });
+  }
+  found.sort((a, b) => pythonRank(a.version) - pythonRank(b.version)); // stable: ties keep search order
+  return { found, seen };
+}
+
+/** The best interpreter, or null plus what was seen (for a useful error message). */
 export async function findPython(
   probe: PythonProbe = probePython,
   platform: string = process.platform,
 ): Promise<{ cmd: string[]; version: string } | { cmd: null; seen: string[] }> {
-  const seen: string[] = [];
-  for (const cmd of systemPythonCommands(platform)) {
-    const version = await probe(cmd);
-    if (!version) continue;
-    if (pythonOk(version)) return { cmd, version };
-    seen.push(`${cmd.join(" ")} = ${version}`);
-  }
-  return { cmd: null, seen };
+  const { found, seen } = await findPythons(probe, platform);
+  return found[0] ?? { cmd: null, seen };
 }
 
-export async function installPython(opts: { dir?: string } = {}): Promise<SetupStep> {
-  const dir = opts.dir ?? ZPDB_DIR;
-  const base = { name: "pymupdf4llm", required: false };
-  const { resolvePython, venvPython } = await import("../extract/index.js");
-  const have = await resolvePython();
-  if (have.hasModule) return { ...base, ok: true, skipped: true, detail: `available (${have.bin})` };
-
-  const found = await findPython();
-  if (!found.cmd) {
-    return {
-      ...base, ok: false,
-      detail: `Python ${MIN_PYTHON.join(".")}+ not found (${found.seen.length ? "saw " + found.seen.join(", ") : "no python on PATH"}) — full-paper indexing will use the live reader (only pages near the viewport)`,
-      fix: `Install Python ${MIN_PYTHON.join(".")}+ (python.org, \`brew install python\`, or \`sudo apt install python3 python3-venv\`), then re-run: zp rag setup`,
-    };
+/**
+ * Runs `attempt` on each interpreter (best first, at most `max`) until one works. If none does, the failure
+ * explains every attempt, so "Python 3.15 is too new" is visible instead of only the last error.
+ */
+export async function tryInterpreters(
+  candidates: PythonCandidate[],
+  attempt: (c: PythonCandidate) => Promise<SetupStep>,
+  max = 3,
+): Promise<SetupStep> {
+  const failures: Array<{ c: PythonCandidate; step: SetupStep }> = [];
+  for (const c of candidates.slice(0, max)) {
+    const step = await attempt(c);
+    if (step.ok) return step;
+    failures.push({ c, step });
+    log(`Python ${c.version} did not work${failures.length < Math.min(candidates.length, max) ? " — trying the next interpreter" : ""}`);
   }
-  log(`using Python ${found.version} (${found.cmd.join(" ")})`);
+  const last = failures[failures.length - 1].step;
+  if (failures.length === 1) return last;
+  return { ...last, detail: failures.map((f) => `Python ${f.c.version}: ${f.step.detail}`).join(" | ") };
+}
 
+/** One attempt: a private venv on this interpreter, `pip install pymupdf4llm`, then prove the import works. */
+async function installInto(c: PythonCandidate, dir: string, base: { name: string; required: boolean }): Promise<SetupStep> {
+  const { venvPython, pythonHasModule } = await import("../extract/index.js");
+  log(`using Python ${c.version} (${c.cmd.join(" ")})`);
   const venvDir = join(dir, ".venv");
   const venvBin = venvPython(dir);
   mkdirSync(dir, { recursive: true });
   if (existsSync(venvBin)) {
-    // A private environment built on an interpreter that is too old can never get a working pymupdf4llm: rebuild it.
+    // Keep a venv only if it was built on this very Python line: any other one may be too old, too new or broken.
     const vv = await probePython([venvBin]);
-    if (!vv || !pythonOk(vv)) {
+    if (!vv || vv.split(".").slice(0, 2).join(".") !== c.version.split(".").slice(0, 2).join(".")) {
       log(`replacing the existing Python environment (${vv ? "Python " + vv : "unusable"}) ...`);
       rmSync(venvDir, { recursive: true, force: true });
     }
   }
   if (!existsSync(venvBin)) {
     log(`creating Python environment ${venvDir} ...`);
-    const v = await run(found.cmd[0], [...found.cmd.slice(1), "-m", "venv", venvDir], 120_000);
+    const v = await run(c.cmd[0], [...c.cmd.slice(1), "-m", "venv", venvDir], 120_000);
     if (!v.ok || !existsSync(venvBin)) {
       const hint = /ensurepip/i.test(v.out) ? "On Debian/Ubuntu: sudo apt install python3-venv, then re-run: zp rag setup" : "Check the error above, then re-run: zp rag setup";
       return { ...base, ok: false, detail: `could not create venv: ${v.out.split("\n").slice(-1)[0]}`, fix: hint };
@@ -228,20 +266,37 @@ export async function installPython(opts: { dir?: string } = {}): Promise<SetupS
     child.on("close", (c) => resolve(c ?? 1));
     child.on("error", () => resolve(1));
   });
-  const { pythonHasModule } = await import("../extract/index.js");
   if (code !== 0) {
     return { ...base, ok: false, detail: `pip install failed: ${tail.slice(-2).join(" | ")}`, fix: `Run manually: ${venvBin} -m pip install pymupdf4llm` };
   }
-  // pip can exit 0 yet leave nothing usable (e.g. the empty pymupdf4llm 2.0 placeholder it falls back to on old Pythons).
+  // pip can exit 0 yet leave nothing usable: on a Python that is too old or too new for the dependencies' wheels it
+  // backtracks to the empty pymupdf4llm 2.0 placeholder and reports success.
   if (!(await pythonHasModule(venvBin, "pymupdf4llm")) || !(await pythonHasModule(venvBin, "pymupdf"))) {
-    const vv = (await probePython([venvBin])) ?? "unknown version";
     return {
       ...base, ok: false,
-      detail: `pip finished but "import pymupdf4llm" fails in the new environment (Python ${vv}): ${tail.slice(-1)[0] ?? ""}`,
-      fix: `Run manually: ${venvBin} -m pip install --upgrade pymupdf4llm, and check that it imports`,
+      detail: `pip finished but "import pymupdf4llm" fails (it likely fell back to an empty placeholder because a dependency has no wheel for this Python yet)`,
+      fix: `Install Python 3.12 or 3.13 (python.org, \`brew install python@3.13\`, or \`sudo apt install python3.12 python3.12-venv\`), then re-run: zp rag setup`,
     };
   }
-  return { ...base, ok: true, detail: `installed in ${venvDir}` };
+  return { ...base, ok: true, detail: `installed in ${venvDir} (Python ${c.version})` };
+}
+
+export async function installPython(opts: { dir?: string } = {}): Promise<SetupStep> {
+  const dir = opts.dir ?? ZPDB_DIR;
+  const base = { name: "pymupdf4llm", required: false };
+  const { resolvePython } = await import("../extract/index.js");
+  const have = await resolvePython();
+  if (have.hasModule) return { ...base, ok: true, skipped: true, detail: `available (${have.bin})` };
+
+  const { found, seen } = await findPythons();
+  if (!found.length) {
+    return {
+      ...base, ok: false,
+      detail: `Python ${MIN_PYTHON.join(".")}+ not found (${seen.length ? "saw " + seen.join(", ") : "no python on PATH"}) — full-paper indexing will use the live reader (only pages near the viewport)`,
+      fix: `Install Python 3.12 or 3.13 (python.org, \`brew install python\`, or \`sudo apt install python3 python3-venv\`), then re-run: zp rag setup`,
+    };
+  }
+  return tryInterpreters(found, (c) => installInto(c, dir, base));
 }
 
 // ── 3. embedding model ──

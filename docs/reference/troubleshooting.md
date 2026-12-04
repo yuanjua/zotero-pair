@@ -55,6 +55,7 @@ npx zotero-pair paper page --page 5
 | Model download fails or is slow | `HF_ENDPOINT=https://hf-mirror.com npx zotero-pair rag setup` (Node's downloader ignores proxy variables) |
 | "could not create venv" (Debian/Ubuntu) | `sudo apt install python3-venv`, then re-run |
 | "Python 3.11+ not found (saw python3 = 3.9.6)" | The system Python is too old (macOS ships 3.9). Install a newer one — `brew install python`, python.org, or `sudo apt install python3` — then re-run `rag setup` |
+| `pip finished but "import pymupdf4llm" fails` | The only Python found is too new for some dependency's wheels (for example a just-released 3.15). Install Python 3.12 or 3.13 next to it and re-run `rag setup`; it prefers those versions automatically |
 | `paper read` warns "Only N/M pages were readable" | No `pymupdf4llm` found → `npx zotero-pair rag setup` |
 | "N chunks embedded with a different model" | `npx zotero-pair rag reindex` |
 | `RAG database … outdated schema` | The index is a cache: delete `~/.zpdb/rag.db`, then `npx zotero-pair rag index-collection` |

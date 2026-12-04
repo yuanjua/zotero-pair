@@ -110,7 +110,7 @@ tar xzf "$env:TEMP\sqlite-vector.tar.gz" -C "$env:USERPROFILE\.zpdb"
 
 ::: details Python environment by hand
 
-Any Python that can `import pymupdf4llm` is found automatically. Searched in order: `./.venv`, the Zotero Pair install's `.venv`, `~/.zpdb/.venv`, then `python3` on your `PATH`. `rag setup` itself needs Python **3.11 or newer** to build its private environment (`pymupdf4llm` 2.x requires it) and tries `python3`, then `python3.13` … `python3.11` (Windows: `py -3`, `python`, `py -3.13` …); if only an older Python is found it says so and tells you what to install.
+Any Python that can `import pymupdf4llm` is found automatically. Searched in order: `./.venv`, the Zotero Pair install's `.venv`, `~/.zpdb/.venv`, then `python3` on your `PATH`. `rag setup` itself needs Python **3.11 or newer** to build its private environment (`pymupdf4llm` 2.x requires it). It looks at `python3`, `python3.12`, `python3.13`, `python3.11`, `python3.14` (Windows: `py -3`, `python`, `py -3.12` …) and tries the usable ones from most to least reliable: **3.12, 3.13, 3.11, 3.14**, and only then anything newer. The newest Python releases come first to lack wheels for dependencies such as `onnxruntime`, which would otherwise leave an empty `pymupdf4llm` behind, so after every install it checks that `import pymupdf4llm` really works and moves on to the next interpreter if it does not. If only an older Python is found it says so and tells you what to install.
 
 ```bash
 python3 -m venv ~/.zpdb/.venv
