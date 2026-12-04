@@ -8,14 +8,14 @@ For every paper you index, Zotero Pair stores two kinds of sources:
 
 | Source (`sourceType`) | Comes from | What a hit gives you |
 |---|---|---|
-| `semantic_index`, `catalogue`, and any [custom note tab](/reference/cli#tab) | Your `[ZP-Index]` notes written by the agent skills | Cornell cue question, explanation, summary — the richest, most compact answers |
+| `semantic_index`, `catalogue`, and any [custom note tab](/reference/cli#tab) | The notes your agent writes with the skills (Catalogue, Semantic Index, your own tabs) | Cornell cue question, explanation, summary — the richest, most compact answers |
 | `page_text` | The paper's **full PDF text**, extracted offline | Exact passages with the **page number** and the section heading they belong to |
 
 Details that matter for quality:
 
 - **Full text is extracted page by page**, so every `page_text` hit carries the exact page. Tables stay together (split by rows with the header repeated), code blocks stay intact, figure noise (axis labels, image links) is removed.
 - **Chunks fit the model.** Chunks target ~200 and never exceed ~400 tokens; Chinese/Japanese text is measured per character, so it cannot silently overflow the embedding window.
-- **Only the newest version of each note is indexed.** `[ZP-Index] Catalogue v1/v2/v3` → only `v3` is searchable; older ones are removed on the next sync. Notes you delete in Zotero disappear from the index too.
+- **Only the newest version of each note is indexed.** `Catalogue v1/v2/v3` → only `v3` is searchable; older ones are removed on the next sync. Notes you delete in Zotero disappear from the index too.
 - **Re-indexing is incremental.** Unchanged notes and pages are skipped (no embedding work); changed ones are replaced atomically.
 
 ## Install
@@ -217,7 +217,7 @@ Zotero Pair reads one config file, the first of:
   "model": "Xenova/multilingual-e5-small",
   "tabs": [
     { "id": "experiments", "label": "Experiments", "tag": "ZP-Tab:experiments",
-      "titleTemplate": "[ZP-Index] Experiments", "description": "Ablation tables and metrics",
+      "titleTemplate": "Experiments", "description": "Ablation tables and metrics",
       "rag": { "enabled": true } }
   ]
 }

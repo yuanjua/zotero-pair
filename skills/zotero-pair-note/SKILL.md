@@ -3,13 +3,12 @@ name: zotero-pair-note
 description: Ingest a paper into Catalogue + Semantic Index child notes using full-paper Cornell synthesis, plus any extra tabs the user asks for. Use when the user says "index this paper", "make notes for this paper", "summarize this into Zotero", or "add an experiments note".
 metadata:
   version: 2.1.0
-  prefix: "[ZP-Index]"
   tag: Agent-Summary
 ---
 
 # Zotero Pair · Deep Paper Ingestion & Knowledge Indexing
 
-Ingest a single paper into Zotero as two structured, hyperlinked child notes (`[ZP-Index] Catalogue` and `[ZP-Index] Semantic Index`) for long-term human reading and RAG knowledge retrieval.
+Ingest a single paper into Zotero as two structured, hyperlinked child notes (`Catalogue` and `Semantic Index`) for long-term human reading and RAG knowledge retrieval.
 
 **Philosophy**: Write notes a researcher would actually *re-read*. Not a metric dump. Not a book report. Notes that make the reader *think* — that surface the tensions, the unresolved questions, the elegant insights that made this paper worth publishing.
 
@@ -78,12 +77,12 @@ With the **complete paper** absorbed, write two notes:
 
 ---
 
-#### Note A — `[ZP-Index] Catalogue`
+#### Note A — `Catalogue`
 
 A hyperlinked map of the paper. Every section, subsection, figure, table, equation, and algorithm linked to its PDF page.
 
 ```html
-<h1>[ZP-Index] Catalogue</h1>
+<h1>Catalogue</h1>
 <p><b>Title:</b> {title}<br><b>Authors:</b> {creators}<br><b>Date:</b> {date} | {doi}</p>
 
 <h2>Structure</h2>
@@ -107,7 +106,7 @@ A hyperlinked map of the paper. Every section, subsection, figure, table, equati
 
 ---
 
-#### Note B — `[ZP-Index] Semantic Index`
+#### Note B — `Semantic Index`
 
 **Genuine Cornell Note format.** Each section has three zones:
 
@@ -118,7 +117,7 @@ A hyperlinked map of the paper. Every section, subsection, figure, table, equati
 3. **Summary** (bottom synthesis) — One sentence that captures the *insight*, not just restates the result. The sentence you'd quote in a talk.
 
 ```html
-<h1>[ZP-Index] Semantic Index</h1>
+<h1>Semantic Index</h1>
 
 <h2>The Core Problem</h2>
 <p><b>↳ Why do efficient sequence models fail on language while succeeding on continuous signals?</b></p>
@@ -164,8 +163,8 @@ A hyperlinked map of the paper. Every section, subsection, figure, table, equati
 Write each note to its own file (HTML as shown above, or Markdown — both are accepted), then run `note complete` to validate, write both notes, index them in RAG, and signal done — all in ONE call:
 
 ```bash
-# /tmp/zp-catalogue.html  → starts with <h1>[ZP-Index] Catalogue</h1>...
-# /tmp/zp-semantic.html   → starts with <h1>[ZP-Index] Semantic Index</h1>...
+# /tmp/zp-catalogue.html  → starts with <h1>Catalogue</h1>...
+# /tmp/zp-semantic.html   → starts with <h1>Semantic Index</h1>...
 
 # Optional: validate links, page bounds & LaTeX without writing anything
 npx zotero-pair note create --key ITEM_KEY --catalogue-md /tmp/zp-catalogue.html --semantic-md /tmp/zp-semantic.html --dry-run

@@ -20,6 +20,9 @@
   overflow: hidden;
   display: none;
   flex-direction: column;
+  /* Zotero's window root is user-select: none and the panel inherits it, which makes the notes impossible
+     to select. Opting back in lets people select and copy text (links still click through). */
+  user-select: text;
 }
 #zp-dropdown-panel.visible {
   display: flex;
@@ -39,6 +42,7 @@
   color: #1e293b;
 }
 #zp-dropdown-close {
+  user-select: none;
   width: 24px;
   height: 24px;
   border: none;

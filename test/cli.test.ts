@@ -168,7 +168,7 @@ describe("projectFields", () => {
 describe("markdownToZoteroHtml & validateNoteHtml", () => {
   it("converts markdown with zotero jump links to safe HTML", () => {
     const md = [
-      "# [ZP-Index] Semantic Index",
+      "# Semantic Index",
       "",
       "## Core Idea",
       "**↳ Why does selection matter?**",
@@ -178,7 +178,7 @@ describe("markdownToZoteroHtml & validateNoteHtml", () => {
       "*Selection bridges efficiency and expressivity.*",
     ].join("\n");
     const html = markdownToZoteroHtml(md);
-    expect(html).toContain("<h1>[ZP-Index] Semantic Index</h1>");
+    expect(html).toContain("<h1>Semantic Index</h1>");
     expect(html).toContain("<h2>Core Idea</h2>");
     expect(html).toContain("<b>↳ Why does selection matter?</b>");
     expect(html).toContain('<a href="zotero://note/jump?page=5&target=Figure%203">Figure 3 (p.5)</a>');
@@ -186,7 +186,7 @@ describe("markdownToZoteroHtml & validateNoteHtml", () => {
   });
 
   it("passes through existing HTML untouched", () => {
-    const raw = "<h1>[ZP-Index] Catalogue</h1>\n<p>Test</p>";
+    const raw = "<h1>Catalogue</h1>\n<p>Test</p>";
     expect(markdownToZoteroHtml(raw)).toBe(raw);
   });
 
@@ -218,10 +218,10 @@ describe("human-readable formatters", () => {
 
   it("fmtReadNote does not repeat a version the note title already carries", () => {
     const base = { title: "S", itemKey: "K", totalVersions: 1 };
-    const titled = fmtReadNote({ ...base, notes: [{ title: "[ZP-Index] Catalogue v2", version: 2, key: "N1", charCount: 5, text: "t" }] });
-    expect(titled).toContain("--- [ZP-Index] Catalogue v2 (N1, 5 chars) ---");
-    const bare = fmtReadNote({ ...base, notes: [{ title: "[ZP-Index] Catalogue", version: 2, key: "N1", charCount: 5, text: "t" }] });
-    expect(bare).toContain("--- [ZP-Index] Catalogue v2 (N1, 5 chars) ---");
+    const titled = fmtReadNote({ ...base, notes: [{ title: "Catalogue v2", version: 2, key: "N1", charCount: 5, text: "t" }] });
+    expect(titled).toContain("--- Catalogue v2 (N1, 5 chars) ---");
+    const bare = fmtReadNote({ ...base, notes: [{ title: "Catalogue", version: 2, key: "N1", charCount: 5, text: "t" }] });
+    expect(bare).toContain("--- Catalogue v2 (N1, 5 chars) ---");
   });
 
   it("ragLine reports skipped RAG indexing instead of staying silent", () => {

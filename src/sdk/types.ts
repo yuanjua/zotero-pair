@@ -332,7 +332,6 @@ export interface ReadNoteEntry {
 export interface ReadNoteResult {
   itemKey: string;
   title: string;
-  prefix: string;
   totalVersions: number;
   notes: ReadNoteEntry[];
 }
@@ -360,7 +359,6 @@ export interface WriteNoteSpec {
 export interface WriteResult {
   ok: boolean;
   parentKey: string;
-  prefix: string;
   tag: string;
   created: Array<{ key: string; title: string; version: number }>;
   error?: string;

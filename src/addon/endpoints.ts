@@ -1,5 +1,6 @@
 import type { ZPContext, Params } from "./types.js";
 import { parseParams } from "./helpers.js";
+import { isZpNote, baseTitleOf } from "./notes.js";
 
 const ENDPOINT_PATHS = [
   "/zotero-pair/status", "/zotero-pair/reader", "/zotero-pair/snapshot",
@@ -176,20 +177,19 @@ export function registerEndpoints(self: ZPContext): void {
       }
     }
     if (!parent) return [400, "application/json", JSON.stringify({ error: "No item found" })];
-    const prefix = params.prefix || "[ZP-Index]";
     const allNotes: Array<Record<string, unknown>> = [];
     try {
       for (const nid of parent.getNotes()) {
         const n = Zotero.Items.get(nid) as ZoteroItem;
         if (!n) continue;
+        const tags = n.getTags().map((t) => t.tag);
+        if (!isZpNote(tags)) continue;
         const title = n.getNoteTitle() || "";
-        if (!title.startsWith(prefix)) continue;
         const html = n.getNote() || "";
         const text = html.replace(/<[^>]+>/g, "");
         const vMatch = title.match(/ v(\d+)$/);
         const version = vMatch ? parseInt(vMatch[1]) : 1;
-        const baseTitle = vMatch ? title.replace(/ v\d+$/, "") : title;
-        const tags = n.getTags().map((t) => t.tag);
+        const baseTitle = baseTitleOf(title);
         allNotes.push({ key: n.key, title, baseTitle, version, html, text, charCount: text.length, dateModified: n.dateModified, tags });
       }
     } catch (_) {}
@@ -202,7 +202,7 @@ export function registerEndpoints(self: ZPContext): void {
     const notes = showAll ? allNotes : Object.values(latestMap);
     notes.sort((a, b) => (a.title as string).localeCompare(b.title as string));
     const totalVersions = allNotes.length;
-    return this._json({ itemKey: parent.key, title: parent.getField("title") || "Untitled", prefix, totalVersions, notes });
+    return this._json({ itemKey: parent.key, title: parent.getField("title") || "Untitled", totalVersions, notes });
   });
 
   self._ep("/zotero-pair/capture-page", ["GET"], async function (this: ZPContext, req: EndpointRequest) {

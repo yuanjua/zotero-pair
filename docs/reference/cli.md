@@ -51,7 +51,7 @@ Read, validate, and create Zotero notes & highlights.
 
 | Command | Description |
 |---|---|
-| `note list [KEY] [--key K] [--prefix '[ZP-Index]'] [--all]` | Read latest ZP-Index notes for a paper (--all for version history) |
+| `note list [KEY] [--key K] [--all]` | Read the latest Zotero Pair notes of a paper (--all for version history) |
 | `note create [KEY] [--catalogue-md F --semantic-md F \| --body-file F \| --tabs id=F,...] [--dry-run] [--index]` | Write notes from Markdown/HTML files with link/LaTeX validation (--dry-run supported) |
 | `note complete [KEY] [--catalogue-md F --semantic-md F \| --body-file F \| --tabs id=F,...] [--message '...']` | Workflow: validate + write notes + RAG index + toast + signal done in ONE call |
 | `note highlight <TEXT> [--page N] [--comment '...'] [--color '#ffd400']` | Add a highlight or annotation to the active paper |

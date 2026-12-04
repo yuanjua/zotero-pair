@@ -3,7 +3,6 @@ name: zotero-pair-note-collection
 description: Batch ingest all papers in a collection and generate both per-paper indexes and a cross-paper comparative literature matrix. Use when the user says "index this collection", "summarize everything in this folder", "make notes for all these papers", or "compare the papers in my X collection".
 metadata:
   version: 1.1.0
-  prefix: "[ZP-Index]"
   tag: Agent-Summary
 ---
 
@@ -23,7 +22,7 @@ Batch ingest all papers within a Zotero collection, building individual structur
 # List collections (with item counts and indexed status):
 npx zotero-pair collection list
 
-# Items in a collection; --unindexed keeps only papers without [ZP-Index] notes.
+# Items in a collection; --unindexed keeps only papers without Zotero Pair notes.
 # With no key it uses the sidebar/reader collection.
 npx zotero-pair collection view COLLECTION_KEY --unindexed --json
 ```
@@ -52,7 +51,7 @@ If the user also wants extra tabs on every paper ("…and an experiments note fo
 
 ### Step 3 — Synthesize Cross-Paper Literature Matrix
 
-After all individual papers have `[ZP-Index]` notes, extract their semantic summaries and construct a unified **Comparative Synthesis Document**:
+After all individual papers have Zotero Pair notes, extract their semantic summaries and construct a unified **Comparative Synthesis Document**:
 
 #### Structure of `[ZP-Collection] Literature Synthesis & Matrix`:
 

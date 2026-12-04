@@ -1,4 +1,5 @@
 import type { ZPContext, Params, ReaderInternals } from "./types.js";
+import { isZpNote, baseTitleOf } from "./notes.js";
 import {
   fmtCreators, flattenOutline,
   buildWordsFromChars, buildLinesFromWords, buildSearchableText, findMatchRects,
@@ -483,7 +484,7 @@ export async function getCollectionDetail(self: ZPContext, params: Params): Prom
   const itemViews = [];
   for (const item of regularItems) {
     let hasIndex = false;
-    try { for (const nid of item.getNotes()) { const n = Zotero.Items.get(nid) as ZoteroItem; if (n?.getNoteTitle?.()?.startsWith("[ZP-Index]")) { hasIndex = true; break; } } } catch (_) {}
+    try { for (const nid of item.getNotes()) { const n = Zotero.Items.get(nid) as ZoteroItem; if (n && isZpNote(n.getTags().map((t) => t.tag))) { hasIndex = true; break; } } } catch (_) {}
     const itemCols = item.getCollections().map((cid) => { const c = Zotero.Collections.get(cid); return c ? { key: c.key, name: c.name } : null; }).filter(Boolean);
     itemViews.push({ key: item.key, itemType: item.itemType, title: item.getField("title") || "Untitled", creators: fmtCreators(item.getCreators()), date: item.getField("date") || "", tags: item.getTags().map((t) => t.tag), hasIndex, collections: itemCols });
   }
@@ -532,7 +533,7 @@ export async function ingestRead(self: ZPContext, params: Params): Promise<unkno
       const title = n.getNoteTitle() || "";
       const tags = n.getTags().map((t) => t.tag);
       const vMatch = title.match(/ v(\d+)$/);
-      existingNotes.push({ key: n.key, title, tags, isAgentNote: tags.includes("Agent-Summary"), version: vMatch ? parseInt(vMatch[1]) : (title.startsWith("[ZP-Index]") ? 1 : undefined) });
+      existingNotes.push({ key: n.key, title, tags, isAgentNote: tags.includes("Agent-Summary"), version: vMatch ? parseInt(vMatch[1]) : (isZpNote(tags) ? 1 : undefined) });
     }
   } catch (_) {}
   const annotations = await self._getAnnotations(parent);
@@ -644,17 +645,16 @@ export async function ingestWrite(self: ZPContext, body: Record<string, unknown>
   const parentKey = body.parentKey as string;
   const parent = findItem(parentKey);
   if (!parent) return { error: "Parent item not found: " + parentKey };
-  const prefix = (body.prefix as string) || "[ZP-Index]";
   const tag = (body.tag as string) || "Agent-Summary";
   const existingVersions: Record<string, number> = {};
   try {
     for (const nid of parent.getNotes()) {
       const n = Zotero.Items.get(nid) as ZoteroItem;
       if (!n) continue;
+      if (!isZpNote(n.getTags().map((t) => t.tag))) continue;
       const title = n.getNoteTitle() || "";
-      if (!title.startsWith(prefix)) continue;
       const vMatch = title.match(/v(\d+)$/);
-      const base = vMatch ? title.replace(/ v\d+$/, "") : title;
+      const base = baseTitleOf(title);
       const ver = vMatch ? parseInt(vMatch[1]) : 1;
       if (!existingVersions[base] || ver > existingVersions[base]) existingVersions[base] = ver;
     }
@@ -662,7 +662,7 @@ export async function ingestWrite(self: ZPContext, body: Record<string, unknown>
   const created: Array<{ key: string; title: string; version: number }> = [];
   for (const noteSpec of body.notes as Array<{ html: string; extraTags?: string[] }>) {
     const titleMatch = (noteSpec.html || "").match(/<h1[^>]*>([^<]+)<\/h1>/i);
-    const baseTitle = titleMatch ? titleMatch[1].trim() : prefix;
+    const baseTitle = titleMatch ? baseTitleOf(titleMatch[1].trim()) : "Untitled";
     const nextVersion = (existingVersions[baseTitle] || 0) + 1;
     const versionedHtml = noteSpec.html.replace(
       /(<h1[^>]*>)([^<]+)(<\/h1>)/i,
@@ -678,8 +678,8 @@ export async function ingestWrite(self: ZPContext, body: Record<string, unknown>
     existingVersions[baseTitle] = nextVersion;
     created.push({ key: note.key, title: note.getNoteTitle(), version: nextVersion });
   }
-  self._pushEvent("ingest-write", { parentKey, prefix, count: created.length, noteKeys: created.map((c) => c.key) });
-  return { ok: true, parentKey, prefix, tag, created };
+  self._pushEvent("ingest-write", { parentKey, count: created.length, noteKeys: created.map((c) => c.key) });
+  return { ok: true, parentKey, tag, created };
 }
 
 export function itemView(item: ZoteroItem): Record<string, unknown> {
@@ -738,7 +738,7 @@ export async function listCollections(_self: ZPContext): Promise<unknown> {
         for (const it of regular) {
           for (const nid of it.getNotes()) {
             const n = Zotero.Items.get(nid) as ZoteroItem;
-            if (n && ((n.getNoteTitle() || "").startsWith("[ZP-Index]") || n.getTags().some((t) => t.tag === "Agent-Summary"))) {
+            if (n && isZpNote(n.getTags().map((t) => t.tag))) {
               indexedCount++;
               break;
             }
@@ -792,7 +792,7 @@ export async function searchLibrary(_self: ZPContext, params: Params): Promise<u
     try {
       for (const nid of raw.getNotes()) {
         const n = Zotero.Items.get(nid) as ZoteroItem;
-        if (n && ((n.getNoteTitle() || "").startsWith("[ZP-Index]") || n.getTags().some((t) => t.tag === "Agent-Summary"))) {
+        if (n && isZpNote(n.getTags().map((t) => t.tag))) {
           hasIndex = true;
           break;
         }

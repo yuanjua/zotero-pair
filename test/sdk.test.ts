@@ -53,14 +53,14 @@ describe("ZoteroPairClient (typed)", () => {
 
   it("writeNotes() posts notes with defaults", async () => {
     const zp = createClient({ token: "t" });
-    mockPost({ ok: true, parentKey: "K", prefix: "[ZP-Index]", tag: "Agent-Summary", created: [{ key: "N", title: "T", version: 1 }] });
+    mockPost({ ok: true, parentKey: "K", tag: "Agent-Summary", created: [{ key: "N", title: "T", version: 1 }] });
     const r = await zp.writeNotes("K", [{ html: "<h1>Test</h1>" }]);
     expect(r.ok).toBe(true);
     expect(r.created[0].key).toBe("N");
     const [, opts] = mockFetch.mock.calls[0];
     const body = JSON.parse(opts.body);
     expect(body.parentKey).toBe("K");
-    expect(body.prefix).toBe("[ZP-Index]");
+    expect(body).not.toHaveProperty("prefix");
   });
 
   it("jumpTo() posts page number", async () => {
@@ -100,9 +100,9 @@ describe("ZoteroPairClient (typed)", () => {
 
   it("readNote() passes options", async () => {
     const zp = createClient({ token: "t" });
-    mockGet({ itemKey: "K", title: "Paper", prefix: "[ZP-Index]", totalVersions: 2, notes: [] });
+    mockGet({ itemKey: "K", title: "Paper", totalVersions: 2, notes: [] });
     const r = await zp.readNote({ key: "K", all: true });
-    expect(r.prefix).toBe("[ZP-Index]");
+    expect(r.totalVersions).toBe(2);
     const [url] = mockFetch.mock.calls[0];
     expect(url).toContain("key=K");
     expect(url).toContain("all=true");

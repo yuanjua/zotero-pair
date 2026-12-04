@@ -201,13 +201,13 @@ describe("selectLatestNotes", () => {
   const mk = (title: string, version: number, tags: string[] = []) => ({ title, baseTitle: title.replace(/ v\d+$/, ""), version, tags });
   it("keeps only the newest version per tab/title family", () => {
     const notes = [
-      mk("[ZP-Index] Catalogue v1", 1, ["ZP-Catalogue"]),
-      mk("[ZP-Index] Catalogue v3", 3, ["ZP-Catalogue"]),
-      mk("[ZP-Index] Catalogue v2", 2, ["ZP-Catalogue"]),
-      mk("[ZP-Index] Semantic Index v1", 1, ["ZP-SemanticIndex"]),
+      mk("Catalogue v1", 1, ["ZP-Catalogue"]),
+      mk("Catalogue v3", 3, ["ZP-Catalogue"]),
+      mk("Catalogue v2", 2, ["ZP-Catalogue"]),
+      mk("Semantic Index v1", 1, ["ZP-SemanticIndex"]),
     ];
     const kept = sync.selectLatestNotes(notes, cfg);
-    expect(kept.map((n) => n.title)).toEqual(["[ZP-Index] Catalogue v3", "[ZP-Index] Semantic Index v1"]);
+    expect(kept.map((n) => n.title)).toEqual(["Catalogue v3", "Semantic Index v1"]);
   });
   it("treats different tabs as different families", () => {
     const notes = [mk("A v1", 1, ["ZP-Tab:experiments"]), mk("A v1", 1, ["ZP-Tab:critique"])];
@@ -411,8 +411,8 @@ function fakeZp(state: { notes: FakeNote[]; gone?: Set<string>; down?: boolean; 
     }),
   } as unknown as Parameters<typeof sync.syncPaper>[1];
 }
-const cat = (key: string, v: number, html = SPARSE): FakeNote => ({ key, title: `[ZP-Index] Catalogue v${v}`, baseTitle: "[ZP-Index] Catalogue", version: v, html, tags: ["ZP-Catalogue"] });
-const sem = (key: string, v: number, html = PASTA): FakeNote => ({ key, title: `[ZP-Index] Semantic Index v${v}`, baseTitle: "[ZP-Index] Semantic Index", version: v, html, tags: ["ZP-SemanticIndex"] });
+const cat = (key: string, v: number, html = SPARSE): FakeNote => ({ key, title: `Catalogue v${v}`, baseTitle: "Catalogue", version: v, html, tags: ["ZP-Catalogue"] });
+const sem = (key: string, v: number, html = PASTA): FakeNote => ({ key, title: `Semantic Index v${v}`, baseTitle: "Semantic Index", version: v, html, tags: ["ZP-SemanticIndex"] });
 const sources = (db: ReturnType<typeof freshDb>) => db.prepare("SELECT note_key FROM note_versions ORDER BY note_key").pluck().all();
 
 describe.skipIf(!HAVE_EXT)("sync", () => {

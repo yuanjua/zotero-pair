@@ -20,7 +20,7 @@ describe("tab add: re-running changes only what you pass", () => {
       id: "experiments",
       label: "Experiments",
       tag: "ZP-Tab:experiments",
-      titleTemplate: "[ZP-Index] Experiments",
+      titleTemplate: "Experiments",
       rag: { enabled: true },
     });
   });
@@ -30,13 +30,13 @@ describe("tab add: re-running changes only what you pass", () => {
     const { tab, created } = addTab({ id: "experiments", ragEnabled: false }, cfgPath);
     expect(created).toBe(false);
     expect(tab).toMatchObject({ label: "Ablations", description: "Tables and metrics", rag: { enabled: false } });
-    expect(tab.titleTemplate).toBe("[ZP-Index] Ablations");
+    expect(tab.titleTemplate).toBe("Ablations");
   });
 
   it("changing only the label keeps the RAG setting, and retitles the notes", () => {
     addTab({ id: "scratch", ragEnabled: false }, cfgPath);
     const { tab } = addTab({ id: "scratch", label: "Scratchpad" }, cfgPath);
-    expect(tab).toMatchObject({ label: "Scratchpad", titleTemplate: "[ZP-Index] Scratchpad", rag: { enabled: false } });
+    expect(tab).toMatchObject({ label: "Scratchpad", titleTemplate: "Scratchpad", rag: { enabled: false } });
   });
 
   it("persists across a reload and removes cleanly", () => {

@@ -27,7 +27,7 @@ export const tabCommands: CommandDef[] = [
       const configPath = resolveConfigPath();
       const cfg = loadConfig(configPath);
       emit(
-        { configPath, notePrefix: cfg.notePrefix, tabs: cfg.tabs },
+        { configPath, tabs: cfg.tabs },
         (d: D) => {
           const tabs = d.tabs as TabConfig[];
           const lines = [`Configured Note Tabs (${tabs.length}) — config: ${d.configPath}`];
@@ -51,7 +51,7 @@ export const tabCommands: CommandDef[] = [
     flags: [
       { name: "--label STR", description: "Display label in Zotero UI & note title (default: Title Case of ID)" },
       { name: "--tag STR", description: "Zotero tag (default: ZP-Tab:<id>)" },
-      { name: "--title-template STR", description: "Default note title (default: '[ZP-Index] <Label>')" },
+      { name: "--title-template STR", description: "Default note title (default: the label)" },
       { name: "--description STR", description: "Guidance for agents on what belongs in this tab" },
       { name: "--no-rag", description: "Disable RAG indexing for this tab" },
       { name: "--rag", description: "Re-enable RAG indexing for this tab" },

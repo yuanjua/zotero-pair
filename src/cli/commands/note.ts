@@ -76,7 +76,7 @@ async function indexOfflineNotesIntoRag(
       for (let i = 0; i < payload.notes.length; i++) {
         const n = payload.notes[i];
         const titleMatch = n.html.match(/<h1[^>]*>([^<]+)<\/h1>/i);
-        const noteTitle = titleMatch ? titleMatch[1].trim() : `${payload.prefix} Note ${i + 1}`;
+        const noteTitle = titleMatch ? titleMatch[1].trim() : `Note ${i + 1}`;
         const noteType = inferTabFromNote(noteTitle, n.extraTags || [], cfg);
         const tabCfg = resolveTab(noteType, cfg);
         if (tabCfg.rag?.enabled === false) continue;
@@ -109,7 +109,6 @@ type NoteSpec = { html: string; extraTags?: string[] };
 
 interface NotePayload {
   parentKey: string;
-  prefix: string;
   tag: string;
   notes: NoteSpec[];
 }
@@ -123,7 +122,6 @@ async function buildNotesPayload(
   fallbackKey?: string,
 ): Promise<NotePayload> {
   const cfg = loadConfig();
-  const prefix = flags.prefix || cfg.notePrefix;
   const tag = flags.tag || cfg.defaultTag;
   const parentKey = flags.key || fallbackKey || "";
   const notes: NoteSpec[] = [];
@@ -139,7 +137,7 @@ async function buildNotesPayload(
       const md = readFileSync(pair.slice(eq + 1).trim(), "utf-8");
       notes.push({ html: markdownToZoteroHtml(md, tabCfg.titleTemplate), extraTags: [tabCfg.tag] });
     }
-    return { parentKey, prefix, tag, notes };
+    return { parentKey, tag, notes };
   }
 
   // Cornell pair (--catalogue-md / --semantic-md)
@@ -150,7 +148,7 @@ async function buildNotesPayload(
       const md = readFileSync(flags[flag], "utf-8");
       notes.push({ html: markdownToZoteroHtml(md, tabCfg.titleTemplate), extraTags: [tabCfg.tag] });
     }
-    return { parentKey, prefix, tag, notes };
+    return { parentKey, tag, notes };
   }
 
   // Single Markdown/HTML body (--body-file PATH or `-` for stdin), with optional --tab <id>
@@ -163,7 +161,7 @@ async function buildNotesPayload(
       ...(tabCfg ? [tabCfg.tag] : []),
       ...(flags["extra-tags"] ? flags["extra-tags"].split(",").map((s) => s.trim()).filter(Boolean) : []),
     ];
-    return { parentKey, prefix, tag, notes: [{ html, extraTags: extraTags.length ? extraTags : undefined }] };
+    return { parentKey, tag, notes: [{ html, extraTags: extraTags.length ? extraTags : undefined }] };
   }
 
   throw new CliError(
@@ -327,7 +325,6 @@ const WRITE_FLAGS = [
   { name: "--tab ID", description: "Target tab ID from config.json (e.g. experiments, critique) for --body-file" },
   { name: "--tabs k=f,...", description: "Write multiple custom tabs at once (e.g. experiments=exp.md,code=code.md)" },
   { name: "--title STR", description: "Note title when using --body-file" },
-  { name: "--prefix STR", description: "Note title prefix (default: notePrefix from config, '[ZP-Index]')" },
   { name: "--tag STR", description: "Tag attached to every note (default: defaultTag from config, 'Agent-Summary')" },
   { name: "--dry-run", description: "Validate links, page bounds & LaTeX without writing to Zotero" },
 ];
@@ -336,18 +333,17 @@ export const noteCommands: CommandDef[] = [
   {
     group: "note",
     name: "list",
-    summary: "Read latest ZP-Index notes for a paper (--all for version history)",
-    usage: "zp note list [KEY] [--key K] [--prefix '[ZP-Index]'] [--all]",
+    summary: "Read the latest Zotero Pair notes of a paper (--all for version history)",
+    usage: "zp note list [KEY] [--key K] [--all]",
     readOnly: true,
     flags: [
       { name: "--key K", description: "Zotero item key (default: active reader)" },
-      { name: "--prefix STR", description: "Note title prefix (default: '[ZP-Index]')" },
       { name: "--all", description: "Show all historical versions" },
     ],
     examples: ["zp note list", "zp note list ABC123 --all"],
     run: async ({ zp, positional, flags, json, fields }) => {
       const key = flags.key || positional[0];
-      emit(await zp.readNote({ key, prefix: flags.prefix, all: flags.all === "true" }), fmtReadNote, json, fields);
+      emit(await zp.readNote({ key, all: flags.all === "true" }), fmtReadNote, json, fields);
     },
   },
   {

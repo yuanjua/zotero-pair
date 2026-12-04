@@ -62,7 +62,7 @@ Expect every check ✓ and `RAG Index: 0 papers, 0 sources, 0 chunks (model: …
 npx zotero-pair rag index
 ```
 
-This indexes the open paper's `[ZP-Index]` notes (if any) **and** its full PDF text with exact page numbers. If the paper has no notes yet, the full text is still searchable; suggest `/zotero-pair-note` for the richer Cornell notes. To index a whole collection: `npx zotero-pair rag index-collection --key COLLECTION_KEY`.
+This indexes the open paper's Zotero Pair notes (if any) **and** its full PDF text with exact page numbers. If the paper has no notes yet, the full text is still searchable; suggest `/zotero-pair-note` for the richer Cornell notes. To index a whole collection: `npx zotero-pair rag index-collection --key COLLECTION_KEY`.
 
 ## Which tabs are searched
 

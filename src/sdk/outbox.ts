@@ -16,7 +16,6 @@ export const DEFAULT_OUTBOX_DIR = join(ZPDB_DIR, "pending-writes");
 
 export interface PendingNotePayload {
   parentKey: string;
-  prefix: string;
   tag: string;
   notes: Array<{ html: string; extraTags?: string[] }>;
 }

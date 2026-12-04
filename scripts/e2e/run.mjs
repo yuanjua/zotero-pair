@@ -317,7 +317,7 @@ async function main() {
   await step("write a note into Zotero and read it back", async () => {
     const f = join(WORK, "note.md");
     writeFileSync(f, "## E2E summary\n\nThe arctic tern flies about seventy thousand kilometres a year. Codeword: quokka.\n");
-    const w = zp(["note", "create", ctx.key, "--body-file", f, "--title", "[ZP-Index] E2E summary", "--index"], { timeout: 300_000 });
+    const w = zp(["note", "create", ctx.key, "--body-file", f, "--title", "E2E summary", "--index"], { timeout: 300_000 });
     assert(!w.data?.error, `note create: ${w.stdout}`);
     const list = zp(["note", "list", ctx.key]);
     assert(JSON.stringify(list.data).includes("quokka"), `the note is not listed: ${list.stdout.slice(0, 400)}`);
@@ -364,7 +364,7 @@ async function main() {
       assert(s.data?.items?.[0]?.key === ctx.key, `offline library search: ${s.stdout.slice(0, 300)}`);
       const f = join(WORK, "queued.md");
       writeFileSync(f, "## Queued while closed\n\nWritten with Zotero not running. Codeword: wombat.\n");
-      const w = zp(["note", "create", ctx.key, "--body-file", f, "--title", "[ZP-Index] Queued note"], { timeout: 60_000 });
+      const w = zp(["note", "create", ctx.key, "--body-file", f, "--title", "Queued note"], { timeout: 60_000 });
       const queued = join(ZPDB, "pending-writes");
       assert(existsSync(queued) && readdirSync(queued).length > 0, `nothing queued in ${queued} (${w.stdout.slice(0, 300)})`);
       return `${readdirSync(queued).length} write(s) queued`;

@@ -56,7 +56,7 @@ function metaOf(overview: Awaited<ReturnType<ZoteroPairClient["overview"]>>): Pa
 
 /**
  * Keep only the newest version of each note. Zotero Pair stores a new note per version
- * ("[ZP-Index] Catalogue v1", "… v2"), so indexing them all would return outdated duplicates.
+ * ("Catalogue v1", "… v2"), so indexing them all would return outdated duplicates.
  * Notes are the same "family" when they share a tab and base title.
  */
 export function selectLatestNotes<T extends Pick<ReadNoteEntry, "title" | "baseTitle" | "version" | "tags">>(

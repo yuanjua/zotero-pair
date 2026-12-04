@@ -33,7 +33,7 @@ export const libraryCommands: CommandDef[] = [
     flags: [
       { name: "--key K", description: "Collection key (from 'zp collection list')" },
       { name: "--source MODE", description: "'sidebar' or 'reader' when no key is given" },
-      { name: "--unindexed", description: "Filter to papers without [ZP-Index] notes" },
+      { name: "--unindexed", description: "Filter to papers without Zotero Pair notes" },
     ],
     examples: ["zp collection view", "zp collection view COLKEY --unindexed"],
     run: async ({ zp, positional, flags, json, fields }) => {

@@ -46,7 +46,7 @@ describe("Config-driven custom note tabs (~/.zpdb/config.json)", () => {
     );
     expect(tab.id).toBe("experiments");
     expect(tab.tag).toBe("ZP-Tab:experiments");
-    expect(tab.titleTemplate).toBe("[ZP-Index] Experiments");
+    expect(tab.titleTemplate).toBe("Experiments");
     expect(tab.rag?.enabled).toBe(false);
 
     const loaded = loadConfig(cfgPath);
@@ -76,10 +76,10 @@ describe("Config-driven custom note tabs (~/.zpdb/config.json)", () => {
     expect(resolveTab("code-impl", cfg).tag).toBe("ZP-Tab:code-impl");
     expect(normalizeTabId("ZP-Tab:Bio Protocol")).toBe("bio_protocol");
 
-    expect(inferTabFromNote("[ZP-Index] Critique", ["ZP-Tab:critique"], cfg)).toBe("critique");
-    expect(inferTabFromNote("[ZP-Index] Catalogue", ["ZP-Catalogue"], cfg)).toBe("catalogue");
-    expect(inferTabFromNote("[ZP-Index] Semantic Index", ["ZP-SemanticIndex"], cfg)).toBe("semantic_index");
-    expect(inferTabFromNote("[ZP-Index] Custom", ["ZP-Tab:benchmarks"], cfg)).toBe("benchmarks");
+    expect(inferTabFromNote("Critique", ["ZP-Tab:critique"], cfg)).toBe("critique");
+    expect(inferTabFromNote("Catalogue", ["ZP-Catalogue"], cfg)).toBe("catalogue");
+    expect(inferTabFromNote("Semantic Index", ["ZP-SemanticIndex"], cfg)).toBe("semantic_index");
+    expect(inferTabFromNote("Custom", ["ZP-Tab:benchmarks"], cfg)).toBe("benchmarks");
   });
 
   it("registers zp tab list/add/remove in CommandRegistry", () => {

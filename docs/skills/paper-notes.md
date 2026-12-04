@@ -14,13 +14,13 @@ Single-paper ingestion. The agent reads the entire paper and generates two Zoter
 
 ## What Gets Generated
 
-### Catalogue — `[ZP-Index] Catalogue`
+### Catalogue — `Catalogue`
 
 A navigable table of contents linking every major section, figure, table, and equation:
 
 ```
 📄 Your Paper Title
-└── 📝 [ZP-Index] Catalogue
+└── 📝 Catalogue
     ├── Abstract & Introduction (p.1–2)        → click jumps to page 1
     ├── Related Work (p.3)                     → click jumps to page 3
     ├── Method (p.4–6)
@@ -31,12 +31,12 @@ A navigable table of contents linking every major section, figure, table, and eq
 
 Every entry is a `<a href="zotero://note/jump?page=N&target=LABEL&y=Y">` hyperlink. Click it in Zotero's note editor → PDF reader scrolls to that exact location.
 
-### Semantic Index — `[ZP-Index] Semantic Index`
+### Semantic Index — `Semantic Index`
 
 Compressed knowledge decomposition using **Cornell Note-Taking + MIT Synthesis**:
 
 ```
-📝 [ZP-Index] Semantic Index
+📝 Semantic Index
 ├── Abstract
 │   What: Core method description...
 │   Takeaway: One-sentence core contribution.
@@ -78,7 +78,7 @@ The notes are **Zotero child items** under the parent paper:
 
 ## Duplicate Detection
 
-If a paper already has `[ZP-Index]` notes, the agent detects this and skips (unless you explicitly ask to re-ingest). This prevents duplicate work during collection batch ingestion.
+If a paper already has Zotero Pair notes, the agent detects this and skips (unless you explicitly ask to re-ingest). This prevents duplicate work during collection batch ingestion.
 
 ## Why This Format?
 

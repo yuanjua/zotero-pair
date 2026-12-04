@@ -23,7 +23,7 @@ export interface TabConfig {
   label: string;
   /** Zotero tag attached to notes in this tab (e.g. "ZP-Catalogue" or "ZP-Tab:experiments"). */
   tag: string;
-  /** Default note title prefix/template (e.g. "[ZP-Index] Experiments"). */
+  /** Default note title (e.g. "Experiments"). */
   titleTemplate: string;
   /** Optional guidance for agents describing what belongs in this tab. */
   description?: string;
@@ -33,7 +33,6 @@ export interface TabConfig {
 
 export interface ZoteroPairConfig {
   version: number;
-  notePrefix: string;
   defaultTag: string;
   tabs: TabConfig[];
 }
@@ -45,7 +44,7 @@ export const DEFAULT_TABS: TabConfig[] = [
     id: "catalogue",
     label: "Catalogue",
     tag: "ZP-Catalogue",
-    titleTemplate: "[ZP-Index] Catalogue",
+    titleTemplate: "Catalogue",
     description: "Hyperlinked map of all sections, figures, tables, equations, and algorithms.",
     rag: { enabled: true },
   },
@@ -53,7 +52,7 @@ export const DEFAULT_TABS: TabConfig[] = [
     id: "semantic_index",
     label: "Semantic Index",
     tag: "ZP-SemanticIndex",
-    titleTemplate: "[ZP-Index] Semantic Index",
+    titleTemplate: "Semantic Index",
     description: "Cornell-format synthesis with cue questions, mechanisms, evidence, and insights.",
     rag: { enabled: true },
   },
@@ -61,7 +60,6 @@ export const DEFAULT_TABS: TabConfig[] = [
 
 export const DEFAULT_CONFIG: ZoteroPairConfig = {
   version: 1,
-  notePrefix: "[ZP-Index]",
   defaultTag: "Agent-Summary",
   tabs: DEFAULT_TABS,
 };
@@ -111,7 +109,7 @@ export function loadConfig(configPath?: string): ZoteroPairConfig {
           id,
           label: t.label || prev?.label || titleCase(id),
           tag: t.tag || prev?.tag || `ZP-Tab:${id}`,
-          titleTemplate: t.titleTemplate || prev?.titleTemplate || `${raw.notePrefix || "[ZP-Index]"} ${t.label || titleCase(id)}`,
+          titleTemplate: t.titleTemplate || prev?.titleTemplate || t.label || titleCase(id),
           description: t.description ?? prev?.description,
           rag: {
             enabled: t.rag?.enabled ?? prev?.rag?.enabled ?? true,
@@ -121,7 +119,6 @@ export function loadConfig(configPath?: string): ZoteroPairConfig {
     }
     return {
       version: raw.version ?? 1,
-      notePrefix: raw.notePrefix || DEFAULT_CONFIG.notePrefix,
       defaultTag: raw.defaultTag || DEFAULT_CONFIG.defaultTag,
       tabs: Array.from(tabMap.values()),
     };
@@ -154,7 +151,7 @@ export function patchConfig(patch: Record<string, unknown>, configPath?: string)
   return path;
 }
 
-/** Persist the tab/prefix settings (other keys such as `model` are preserved). */
+/** Persist the tab settings (other keys such as `model` are preserved). */
 export function saveConfig(config: ZoteroPairConfig, configPath?: string): string {
   return patchConfig({ ...config }, configPath);
 }
@@ -185,7 +182,7 @@ export function addTab(
     id,
     label,
     tag: input.tag?.trim() || prev?.tag || (id === "catalogue" ? "ZP-Catalogue" : id === "semantic_index" ? "ZP-SemanticIndex" : `ZP-Tab:${id}`),
-    titleTemplate: input.titleTemplate?.trim() || (input.label?.trim() ? `${cfg.notePrefix} ${label}` : prev?.titleTemplate) || `${cfg.notePrefix} ${label}`,
+    titleTemplate: input.titleTemplate?.trim() || (input.label?.trim() ? label : prev?.titleTemplate) || label,
     description: input.description ?? prev?.description,
     rag: { enabled: input.ragEnabled ?? prev?.rag?.enabled ?? true },
   };
@@ -224,7 +221,7 @@ export function resolveTab(idOrTag: string, cfg?: ZoteroPairConfig): TabConfig {
     id: norm,
     label,
     tag: `ZP-Tab:${norm}`,
-    titleTemplate: `${config.notePrefix} ${label}`,
+    titleTemplate: label,
     rag: { enabled: true },
   };
 }

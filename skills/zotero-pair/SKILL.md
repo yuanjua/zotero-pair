@@ -41,7 +41,7 @@ description: Entry point for the user's Zotero PDF reader — explain, search, n
 ### Note (Persistence — write data, no viewport change)
 | Command | Purpose |
 |---|---|
-| `note list` | Read existing ZP-Index notes for semantic navigation |
+| `note list` | Read the paper's existing Zotero Pair notes for semantic navigation |
 | `note create --catalogue-md F --semantic-md F` | Write notes (Markdown or HTML files); `--dry-run` validates only |
 | `note highlight "…" --page 4` | Add a highlight / annotation |
 | `note sync` | Flush notes queued while Zotero was offline |

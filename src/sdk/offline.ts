@@ -12,6 +12,7 @@ import Database from "better-sqlite3";
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { isZpNote, baseTitleOf } from "../addon/notes.js";
 import type {
   AnnotationInfo,
   CollectionItem,
@@ -154,7 +155,7 @@ export class OfflineZoteroReader {
 
   private hasIndexNote(parentItemID: number): boolean {
     const notes = this.getChildNotes(parentItemID);
-    return notes.some((n) => n.title.startsWith("[ZP-Index]") || n.tags.includes("Agent-Summary"));
+    return notes.some((n) => isZpNote(n.tags));
   }
 
   private getAnnotationsForItem(parentItemID: number): AnnotationInfo[] {
@@ -383,7 +384,7 @@ export class OfflineZoteroReader {
         title: n.title,
         tags: n.tags,
         isAgentNote: n.tags.includes("Agent-Summary"),
-        version: vMatch ? parseInt(vMatch[1], 10) : (n.title.startsWith("[ZP-Index]") ? 1 : undefined),
+        version: vMatch ? parseInt(vMatch[1], 10) : (isZpNote(n.tags) ? 1 : undefined),
       };
     });
 
@@ -484,8 +485,7 @@ export class OfflineZoteroReader {
     return { itemKey: row.key, title, attachmentKey: att.attKey, path: resolved };
   }
 
-  readNote(opts: { key?: string; prefix?: string; all?: boolean } = {}): ReadNoteResult {
-    const prefix = opts.prefix || "[ZP-Index]";
+  readNote(opts: { key?: string; all?: boolean } = {}): ReadNoteResult {
     if (!opts.key) {
       throw new Error("Item key is required in offline mode.");
     }
@@ -496,11 +496,11 @@ export class OfflineZoteroReader {
 
     const allNotes: ReadNoteEntry[] = [];
     for (const n of this.getChildNotes(row.itemID)) {
-      if (!n.title.startsWith(prefix)) continue;
+      if (!isZpNote(n.tags)) continue;
       const text = n.html.replace(/<[^>]+>/g, "");
       const vMatch = n.title.match(/ v(\d+)$/);
       const version = vMatch ? parseInt(vMatch[1], 10) : 1;
-      const baseTitle = vMatch ? n.title.replace(/ v\d+$/, "") : n.title;
+      const baseTitle = baseTitleOf(n.title);
       allNotes.push({
         key: n.key,
         title: n.title,
@@ -526,7 +526,6 @@ export class OfflineZoteroReader {
     return {
       itemKey: row.key,
       title,
-      prefix,
       totalVersions: allNotes.length,
       notes,
     };

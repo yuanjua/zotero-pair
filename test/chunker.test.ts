@@ -24,7 +24,7 @@ describe("htmlToText", () => {
   });
 
   it("Cornell note HTML → chunker detects headings", () => {
-    const html = '<h1>[ZP-Index] Semantic Index</h1><h2>The Core Problem</h2><p><b>↳ Why do SSMs fail?</b></p><p>Because they are time-invariant. Parameters are fixed regardless of content. See Section 3.1 (p.5).</p><p><i>Time-invariance is the bottleneck.</i></p>';
+    const html = '<h1>Semantic Index</h1><h2>The Core Problem</h2><p><b>↳ Why do SSMs fail?</b></p><p>Because they are time-invariant. Parameters are fixed regardless of content. See Section 3.1 (p.5).</p><p><i>Time-invariance is the bottleneck.</i></p>';
     const text = htmlToText(html);
     const chunks = chunkMarkdown(text);
     const coreChunk = chunks.find(c => c.heading === "The Core Problem");

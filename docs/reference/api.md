@@ -27,7 +27,7 @@ You normally don't call these directly — the [CLI](/reference/cli) and SDK wra
 | `/collections` | — | All collections with item counts |
 | `/library-search` | `query`, `tag`, `author`, `limit` | Library items matching title/author/tag |
 | `/pdf-path` | `key` (default: active reader) | Item key, attachment key, local PDF path, content type |
-| `/read-note` | `key`, `prefix` (default `[ZP-Index]`), `all=true` | Child notes whose title starts with `prefix` (HTML, text, tags, version); latest version only unless `all=true` |
+| `/read-note` | `key`, `all=true` | The paper's Zotero Pair notes, recognised by their tags (`ZP-Catalogue`, `ZP-SemanticIndex`, `ZP-Tab:*`, `Agent-Summary`): HTML, text, tags, version; latest version only unless `all=true` |
 | `/jump` | `page`, `target`, `attach`, `x`, `y`, `w`, `h` | Navigate the reader (the handler behind `zotero://note/jump` links) |
 | `/events` | `since` (epoch ms; default: the last 20 events) | Buffered events newer than `since`: `{events: [...], bufferSize}`. A snapshot, not a long-poll — clients poll it (`zp watch` does) |
 
@@ -40,7 +40,7 @@ You normally don't call these directly — the [CLI](/reference/cli) and SDK wra
 | `/search` | `{query, maxResults, navigate}` | Search text; return matches with rects |
 | `/notify` | `{headline, message, timeout}` | Toast notification |
 | `/open-tab` | `{index}` (0-based, reader tabs only) or `{tabId}` | Switch to an open reader tab |
-| `/ingest-write` | `{parentKey, prefix, tag, deleteExisting, notes[]}` | Create child notes |
+| `/ingest-write` | `{parentKey, tag, deleteExisting, notes[]}` | Create child notes |
 | `/skill-done` | `{skill, message}` | Signal completion; clear `_skillBusy` |
 
 ## Collection Resolution Order

@@ -1,5 +1,6 @@
 import type { ZPContext, JumpParams } from "./types.js";
 import { parseJumpUrl, buildSearchableText } from "./helpers.js";
+import { isZpNote } from "./notes.js";
 
 /** Identifies this load of the addon. DOM left behind by an earlier load (dev:reload, upgrade) carries another value. */
 const INSTANCE = Math.random().toString(36).slice(2);
@@ -275,10 +276,8 @@ export function isCurrentPaperIndexed(self: ZPContext): boolean {
     for (const nid of parent.getNotes()) {
       const note = Zotero.Items.get(nid) as ZoteroItem;
       if (!note) continue;
-      const title = note.getNoteTitle?.() || "";
-      if (title.includes("[ZP-Index]")) return true;
       const tags = note.getTags?.()?.map((t: { tag: string }) => t.tag) || [];
-      if (tags.includes("ZP-Catalogue") || tags.includes("ZP-SemanticIndex") || tags.some((t: string) => t.startsWith("ZP-Tab:"))) return true;
+      if (isZpNote(tags)) return true;
     }
     return false;
   } catch (_) { return false; }
@@ -517,10 +516,7 @@ export function getIndexNoteHtml(self: ZPContext, tag: string): string | null {
       if (!note) continue;
       const tags = note.getTags().map((t) => t.tag);
       const ntitle = note.getNoteTitle() || "";
-      const isMatch = tags.includes(tag)
-        || (tag === "ZP-Catalogue" && ntitle.includes("[ZP-Index] Catalogue"))
-        || (tag === "ZP-SemanticIndex" && ntitle.includes("[ZP-Index] Semantic Index"));
-      if (!isMatch) continue;
+      if (!tags.includes(tag)) continue;
       const vMatch = ntitle.match(/ v(\d+)$/);
       candidates.push({ note, version: vMatch ? parseInt(vMatch[1]) : 1 });
     }

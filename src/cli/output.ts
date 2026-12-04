@@ -304,7 +304,7 @@ export function fmtGraph(d: D): string {
 export function fmtReadNote(d: D): string {
   if (d.error) return d.error as string;
   const notes = d.notes as Array<{ title: string; text: string; key: string; charCount: number; version?: number }> | undefined;
-  if (!notes?.length) return `"${d.title}" (${d.itemKey}): no ${d.prefix || "[ZP-Index]"} notes found.`;
+  if (!notes?.length) return `"${d.title}" (${d.itemKey}): no Zotero Pair notes found.`;
   const totalVersions = (d.totalVersions as number) || notes.length;
   const showing = notes.length === totalVersions ? `${notes.length} note(s)` : `${notes.length} latest of ${totalVersions} total`;
   const lines = [`"${d.title}" — ${showing}:`];

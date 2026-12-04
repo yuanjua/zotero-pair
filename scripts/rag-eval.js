@@ -15,7 +15,7 @@
  *   span       10-word spans from the paper with 30 % of the words dropped → must find that page (known-item retrieval;
  *              lexical overlap makes this the easy test)
  *   heading    section titles → page where the section starts
- *   cue        the Cornell cue questions of your [ZP-Index] notes → must land on a page the note cites, in the raw
+ *   cue        the Cornell cue questions of your Zotero Pair notes → must land on a page the note cites, in the raw
  *              page text (no lexical overlap by construction: the real semantic test)
  *   --cjk      a built-in Chinese golden set: Chinese→Chinese and English→Chinese retrieval
  *   speed      index throughput, query latency, idempotent re-index

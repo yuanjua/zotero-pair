@@ -18,7 +18,7 @@ Batch ingestion. The agent applies the [Paper Notes](/skills/paper-notes) skill 
    - Generates Catalogue + Semantic Index
    - Writes notes back as child items
    - Sends progress notification to Zotero: "Indexed 3/10..."
-3. Papers with `hasIndex: true` are skipped (already have `[ZP-Index]` notes)
+3. Papers with `hasIndex: true` are skipped (already have Zotero Pair notes)
 4. Completion notification in Zotero UI
 
 ## Multi-Collection Papers

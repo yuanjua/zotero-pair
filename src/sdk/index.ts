@@ -251,13 +251,12 @@ export class ZoteroPairClient {
     return this.get("/snapshot", { maxItems: String(maxItems) });
   }
 
-  /** Read ZP-Index notes for a paper */
-  async readNote(opts: { key?: string; prefix?: string; all?: boolean } = {}): Promise<ReadNoteResult> {
+  /** Read a paper's Zotero Pair notes (latest versions, or all with `all`) */
+  async readNote(opts: { key?: string; all?: boolean } = {}): Promise<ReadNoteResult> {
     return this.withOfflineFallback(
       () => {
         const p: Record<string, string> = {};
         if (opts.key) p.key = opts.key;
-        if (opts.prefix) p.prefix = opts.prefix;
         if (opts.all) p.all = "true";
         return this.get<ReadNoteResult>("/read-note", p);
       },
@@ -299,10 +298,9 @@ export class ZoteroPairClient {
   }
 
   /** Write structured notes (Catalogue + Semantic Index) */
-  async writeNotes(parentKey: string, notes: WriteNoteSpec[], opts: { prefix?: string; tag?: string } = {}): Promise<WriteResult> {
+  async writeNotes(parentKey: string, notes: WriteNoteSpec[], opts: { tag?: string } = {}): Promise<WriteResult> {
     return this.post<WriteResult>("/ingest-write", {
       parentKey, notes,
-      prefix: opts.prefix ?? "[ZP-Index]",
       tag: opts.tag ?? "Agent-Summary",
     });
   }

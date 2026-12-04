@@ -39,7 +39,7 @@ The `paper page` command exposes `chars[]` data as text lines with bounding boxe
 
 ## RAG Pipeline
 
-The semantic search module indexes two sources per paper into a local SQLite database — the `[ZP-Index]` notes and the paper's **full PDF text** — see the [RAG reference](/reference/rag) for install, models and configuration.
+The semantic search module indexes two sources per paper into a local SQLite database — the Zotero Pair notes and the paper's **full PDF text** — see the [RAG reference](/reference/rag) for install, models and configuration.
 
 ```
 Notes (HTML) ──► text ───────────────────────────────┐
@@ -93,4 +93,4 @@ The addon adds a few buttons to the PDF reader's toolbar, styled with Zotero's o
 | **Semantic Index** | outlined sticky note | the paper's `ZP-SemanticIndex` note |
 | a [custom tab](/project/customization#note-tabs) | its number (1, 2, ...) | that tab's notes |
 
-They appear when the current paper has `[ZP-Index]` child notes. Clicking shows the note content inline with clickable `zotero://note/jump` hyperlinks.
+They appear when the current paper has Zotero Pair child notes. Clicking shows the note content inline with clickable `zotero://note/jump` hyperlinks, and you can select and copy its text.

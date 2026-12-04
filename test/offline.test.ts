@@ -45,11 +45,13 @@ function createMockZoteroDataDir(): string {
 
     -- Paper 1 Notes (v1 and v2)
     INSERT INTO items VALUES (12, 3, '2026-01-02', '2026-01-02', 1, 'NOTE0001');
-    INSERT INTO itemNotes VALUES (12, 10, '<h1>[ZP-Index] Semantic Index</h1><p>Old version</p>', '[ZP-Index] Semantic Index');
+    INSERT INTO itemNotes VALUES (12, 10, '<h1>[ZP-Index] Semantic Index</h1><p>Old version</p>', '[ZP-Index] Semantic Index');  -- written by an early release
     INSERT INTO items VALUES (13, 3, '2026-01-03', '2026-01-03', 1, 'NOTE0002');
-    INSERT INTO itemNotes VALUES (13, 10, '<h1>[ZP-Index] Semantic Index v2</h1><p>Updated Cornell note</p>', '[ZP-Index] Semantic Index v2');
+    INSERT INTO itemNotes VALUES (13, 10, '<h1>Semantic Index v2</h1><p>Updated Cornell note</p>', 'Semantic Index v2');
+    INSERT INTO items VALUES (15, 3, '2026-01-04', '2026-01-04', 1, 'NOTE0003');
+    INSERT INTO itemNotes VALUES (15, 10, '<h1>My reading notes</h1><p>Not written by Zotero Pair</p>', 'My reading notes');
     INSERT INTO tags VALUES (1, 'Agent-Summary'), (2, 'SSM');
-    INSERT INTO itemTags VALUES (10, 2), (13, 1);
+    INSERT INTO itemTags VALUES (10, 2), (12, 1), (13, 1);
 
     -- Paper 1 Annotation
     INSERT INTO items VALUES (14, 4, '2026-01-02', '2026-01-02', 1, 'ANNO0001');
@@ -124,7 +126,11 @@ describe("OfflineZoteroReader (read-only zotero.sqlite)", () => {
     expect(ov.meta.creators).toBe("Albert Gu, Tri Dao");
     expect(ov.annotations.length).toBe(1);
     expect(ov.annotations[0].text).toBe("selective scan");
-    expect(ov.existingNotes.length).toBe(2);
+    // every child note is listed; only Zotero Pair's carry a version and the agent flag
+    expect(ov.existingNotes.length).toBe(3);
+    const own = ov.existingNotes.find((n) => n.title === "My reading notes");
+    expect(own).toMatchObject({ isAgentNote: false, version: undefined });
+    expect(ov.existingNotes.find((n) => n.title === "Semantic Index v2")).toMatchObject({ isAgentNote: true, version: 2 });
 
     const pdf = reader.pdfPath("MAMBA001");
     expect(pdf.attachmentKey).toBe("ATT00001");
@@ -140,6 +146,14 @@ describe("OfflineZoteroReader (read-only zotero.sqlite)", () => {
 
     const all = reader.readNote({ key: "MAMBA001", all: true });
     expect(all.notes.length).toBe(2);
+  });
+
+  it("recognises Zotero Pair notes by their tags, not their titles", () => {
+    const all = reader.readNote({ key: "MAMBA001", all: true });
+    expect(all.notes.map((n) => n.title).sort()).toEqual(["Semantic Index v2", "[ZP-Index] Semantic Index"]);
+    expect(all.notes.some((n) => n.text.includes("Not written by Zotero Pair"))).toBe(false);
+    // the early-release title still belongs to the same note, so v2 supersedes it
+    expect(new Set(all.notes.map((n) => n.baseTitle))).toEqual(new Set(["Semantic Index"]));
   });
 });
 
@@ -159,9 +173,8 @@ describe("Offline Write Outbox (~/.zpdb/pending-writes/)", () => {
       parentKey: "MAMBA001",
       payload: {
         parentKey: "MAMBA001",
-        prefix: "[ZP-Index]",
         tag: "Agent-Summary",
-        notes: [{ html: "<h1>[ZP-Index] Semantic Index</h1><p>Note 1</p>" }],
+        notes: [{ html: "<h1>Semantic Index</h1><p>Note 1</p>" }],
       },
     }, outboxDir);
 
@@ -169,9 +182,8 @@ describe("Offline Write Outbox (~/.zpdb/pending-writes/)", () => {
       parentKey: "FAIL0001",
       payload: {
         parentKey: "FAIL0001",
-        prefix: "[ZP-Index]",
         tag: "Agent-Summary",
-        notes: [{ html: "<h1>[ZP-Index] Semantic Index</h1><p>Note 2</p>" }],
+        notes: [{ html: "<h1>Semantic Index</h1><p>Note 2</p>" }],
       },
     }, outboxDir);
 

@@ -13,7 +13,6 @@ Zotero Pair reads a single JSON file — the first of:
 ```json
 {
   "version": 1,
-  "notePrefix": "[ZP-Index]",
   "defaultTag": "Agent-Summary",
   "model": "hotchpotch/bekko-embedding-v1-a8m",
   "tabs": [
@@ -21,7 +20,7 @@ Zotero Pair reads a single JSON file — the first of:
       "id": "experiments",
       "label": "Experiments",
       "tag": "ZP-Tab:experiments",
-      "titleTemplate": "[ZP-Index] Experiments",
+      "titleTemplate": "Experiments",
       "description": "Ablation tables, hyperparameters and metrics",
       "rag": { "enabled": true }
     }
@@ -31,7 +30,6 @@ Zotero Pair reads a single JSON file — the first of:
 
 | Key | Effect | Default |
 |-----|--------|---------|
-| `notePrefix` | Title prefix of every generated note. Also how `note list` and `rag sync` recognise Zotero Pair notes | `[ZP-Index]` |
 | `defaultTag` | Tag added to every generated note | `Agent-Summary` |
 | `model` | Embedding model for [semantic search](/reference/rag#embedding-models) — set with `rag set-model` | `hotchpotch/bekko-embedding-v1-a8m` |
 | `tabs[]` | Note tabs in addition to the two built-in ones | — |
@@ -60,7 +58,7 @@ npx zotero-pair tab remove scratch
 
 A custom tab gets:
 
-- its own Zotero tag (`ZP-Tab:<id>`) and title (`[ZP-Index] <Label>`);
+- its own Zotero tag (`ZP-Tab:<id>`) and title (the tab's label);
 - a numbered button in the reader toolbar (1 for the first custom tab on the paper, 2 for the second, in the order the notes were created) that opens a dropdown of that tab's notes. It appears for papers that have notes in the tab, and hovering shows the tab's label. It uses Zotero's own toolbar colours, so it matches the native buttons in light and dark mode;
 - a `--tab <id>` target for `note create`, or `--tabs experiments=exp.md,critique=crit.md` to write several at once;
 - its own `source_type` in the search index, so `rag search "…" --tab experiments` can restrict a query to it. `"rag": { "enabled": false }` (or `--no-rag`) keeps a tab out of the index.
