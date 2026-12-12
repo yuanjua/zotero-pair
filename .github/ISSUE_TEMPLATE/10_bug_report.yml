@@ -1,0 +1,43 @@
+name: Report a bug
+description: Something does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Is this already reported? Search the [open issues](https://github.com/yuanjua/zotero-pair/issues) first and add a :+1: if it is.
+
+        Feature request? Please use the **Request a feature** form instead.
+  - type: textarea
+    attributes:
+      label: Reproduction steps
+      description: A step-by-step description of how to reproduce the bug. The more exact it is, the faster it gets fixed.
+      placeholder: |
+        1. Open a PDF in Zotero
+        2. Run `npx zotero-pair rag index`
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Current vs. expected behavior
+      description: What happens, what you expected to happen, and screenshots or the command output if you have them.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Output of `npx zotero-pair doctor`
+      description: It lists your versions and which components are installed. Paste it as is.
+      render: text
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating system
+      placeholder: macOS 15.1 (Apple Silicon) / Windows 11 / Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Agent, if the problem involves one
+      placeholder: Cursor / Claude Code / Codex / ...

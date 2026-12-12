@@ -1,0 +1,19 @@
+[files]
+ignore-files = true
+ignore-hidden = false
+extend-exclude = [
+    ".git/",
+
+    # Generated.
+    "package-lock.json",
+]
+
+[default.extend-words]
+# SQL condition list in src/rag/query.ts.
+wheres = "wheres"
+# Loss name in the formula skill's worked example (InfoNCE).
+NCE = "NCE"
+# Compressed length, in the zip writer's tests.
+clen = "clen"
+# "Thm." abbreviation of "Theorem" in citation labels.
+Thm = "Thm"

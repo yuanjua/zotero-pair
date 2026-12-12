@@ -1,0 +1,68 @@
+name: Release
+
+# Push a tag like v0.1.0 (it must match package.json's version) to publish:
+#   • zotero-pair.xpi — the installer and the addon's update.json point at it
+#   • zotero-pair.tgz — the CLI; the installer runs `npm install -g` on it, so users need no npm registry
+#   • the npm package, when an NPM_TOKEN secret is configured
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # No `cache:` input, so v4 restores and saves nothing; a release must build from a clean install.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0 # zizmor: ignore[cache-poisoning]
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+
+      - name: The tag must match the package version
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "v${v}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version ${v}"; exit 1
+          fi
+
+      - run: npm run typecheck
+      - run: npm run build:all
+      - run: node scripts/ci-install-vector.mjs
+        env:
+          CI: "true"
+      - run: npm test
+        env:
+          CI: "true"
+
+      - name: Pack the CLI
+        run: |
+          npm pack --silent --pack-destination "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP"/zotero-pair-*.tgz dist/zotero-pair.tgz
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/zotero-pair.xpi dist/zotero-pair.tgz \
+            --title "$GITHUB_REF_NAME" --generate-notes \
+            --notes "Install (macOS / Linux): \`curl -fsSL https://raw.githubusercontent.com/yuanjua/zotero-pair/main/scripts/install.sh | bash\` — Windows and manual steps: https://yuanjua.github.io/zotero-pair/guide/install"
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN}" ]; then
+            echo "::notice::NPM_TOKEN is not set — skipping npm publish (the installer uses the release tarball and does not need it)"
+          else
+            npm publish --access public
+          fi

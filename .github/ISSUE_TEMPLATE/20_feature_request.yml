@@ -1,0 +1,16 @@
+name: Request a feature
+description: Suggest something Zotero Pair should do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    attributes:
+      label: What are you trying to do?
+      description: Start from the task, not the solution. What were you doing with your agent and Zotero when you ran into the limit?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What would you like to happen?
+      description: Commands, skills or behaviour you imagine. Alternatives you tried are welcome too.
+    validations:
+      required: true

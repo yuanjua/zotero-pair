@@ -1,0 +1,9 @@
+# Normalise line endings: LF everywhere (Windows checkouts included), so shell scripts, tests that parse
+# docs, and generated files behave identically on every OS.
+* text=auto eol=lf
+
+*.xpi binary
+*.png binary
+*.jpg binary
+*.pdf binary
+*.db binary

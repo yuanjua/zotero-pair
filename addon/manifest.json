@@ -1,0 +1,18 @@
+{
+  "manifest_version": 2,
+  "name": "Zotero Pair",
+  "version": "0.1.0",
+  "description": "Pair any AI agent with Zotero — exposes reader state, annotations, and paper context via HTTP endpoints for AI coding assistants",
+  "author": "zotero-pair",
+  "homepage_url": "https://github.com/yuanjua/zotero-pair",
+  "applications": {
+    "zotero": {
+      "id": "zotero-pair@zotero-pair.dev",
+      "update_url": "https://raw.githubusercontent.com/yuanjua/zotero-pair/main/addon/update.json",
+      "strict_min_version": "6.999",
+      "strict_max_version": "11.*"
+    }
+  }
+}
+
+
