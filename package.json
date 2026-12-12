@@ -65,6 +65,6 @@
   "dependencies": {
     "@huggingface/transformers": "^4.2.0",
     "@types/better-sqlite3": "^9.6.0",
-    "better-sqlite3": "^11.7.0"
+    "better-sqlite3": "^13.2.0"
   }
 }
