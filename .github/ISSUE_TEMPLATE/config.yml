@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-issue-config.json
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation and troubleshooting
+    url: https://yuanjua.github.io/zotero-pair/reference/troubleshooting
+    about: Connection refused, the addon shows as disabled, search finds nothing — start here.

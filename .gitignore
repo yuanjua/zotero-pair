@@ -1,0 +1,27 @@
+node_modules/
+dist/
+*.js.map
+.DS_Store
+tmp/
+*.log
+addon/zotero-pair.js
+docs/.vitepress/cache/
+
+# Python env used for PDF extraction (pymupdf4llm)
+.venv/
+__pycache__/
+
+# Personal / local-only config — never commit (CLI reads ./.zotero-pair.json from the cwd)
+.zotero-pair.json
+.env
+.env.*
+
+# Build / test / packaging output
+coverage/
+*.tgz
+
+# Third-party dev tool (Debug Bridge) — documented, never committed or published
+debug-bridge-*.xpi
+
+# End-to-end test work dirs (scripts/e2e)
+.e2e/
